@@ -4,6 +4,7 @@ import logo from '../assets/TRANSPARENTE.png'
 
 const API = 'https://erp-proyecto-production.up.railway.app'
 
+
 const vino = '#8B1E1E'
 
 const styles = {
