@@ -3392,6 +3392,7 @@ app.get('/api/caja/resumen', async (req, res) => {
         SUM(CASE WHEN LOWER(metodo) = 'transferencia' THEN monto ELSE 0 END) AS total_ingreso_banco,
         SUM(monto) AS total_ingresos
        FROM (
+         -- 1. Pagos generales de clientes (Usando estrictamente fecha_pago)
          SELECT 
            CAST(metodo AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS metodo, 
            monto 
@@ -3400,6 +3401,7 @@ app.get('/api/caja/resumen', async (req, res) => {
          
          UNION ALL
          
+         -- 2. Créditos Financieros (Estrictamente tipo_deuda = 'FINANCIEROS')
          SELECT 
            CAST(cuenta_destino AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS metodo, 
            monto_original AS monto 
@@ -3408,6 +3410,7 @@ app.get('/api/caja/resumen', async (req, res) => {
 
          UNION ALL
 
+         -- 3. Ventas directas de Venta Bodega (id_cliente = 234) en efectivo
          SELECT 
            'efectivo' COLLATE utf8mb4_unicode_ci AS metodo, 
            total AS monto 
@@ -3417,13 +3420,14 @@ app.get('/api/caja/resumen', async (req, res) => {
       [fechaInicio, fechaInicio, fechaInicio]
     );
 
-    // C) Sumar EGRESOS del periodo + GASTOS TEMPORALES PENDIENTES (EXCLUYENDO id_categoria = 15)
+    // C) Sumar EGRESOS exactos del periodo (EXCLUYENDO id_categoria = 15 que son transferencias internas)
     const [egresos] = await db.query(
       `SELECT 
         SUM(CASE WHEN UPPER(origen_pago) = 'EFECTIVO' THEN monto ELSE 0 END) AS total_egreso_efectivo,
         SUM(CASE WHEN UPPER(origen_pago) = 'TRANSFERENCIA' THEN monto ELSE 0 END) AS total_egreso_banco,
         SUM(monto) AS total_egresos
        FROM (
+         -- 1. Egresos definitivos / Gastos (Excluyendo categoría 15 de transferencias)
          SELECT 
            CAST(origen_pago AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS origen_pago, 
            monto 
@@ -3432,16 +3436,17 @@ app.get('/api/caja/resumen', async (req, res) => {
          
          UNION ALL
          
+         -- 2. Gastos temporales pendientes de comprobar
          SELECT 
            CAST(origen_pago AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS origen_pago, 
            monto_entregado AS monto 
          FROM gastos_temporales 
-         WHERE estatus = 'PENDIENTE'
+         WHERE estatus = 'PENDIENTE' AND fecha_entrega >= ?
        ) AS egresos_totales`,
-      [fechaInicio]
+      [fechaInicio, fechaInicio]
     );
 
-    // C.1) Obtener las transferencias internas (Categoría 15) para ajustar las tarjetas de efectivo y banco
+    // 🌟 C.1) Obtener las transferencias internas (Categoría 15) para ajustar las tarjetas de efectivo y banco
     const [transferenciasCajas] = await db.query(
       `SELECT origen_pago, cuenta_bancaria, monto 
        FROM flujo_egresos 
@@ -3461,8 +3466,8 @@ app.get('/api/caja/resumen', async (req, res) => {
 
     transferenciasCajas.forEach(t => {
       const montoT = Number(t.monto || 0);
-      const origenT = t.origen_pago?.toUpperCase();
-      const destinoT = t.cuenta_bancaria?.toUpperCase();
+      const origenT = t.origen_pago?.toUpperCase();       // 'EFECTIVO' o 'TRANSFERENCIA'
+      const destinoT = t.cuenta_bancaria?.toUpperCase(); // 'BANCO' o 'EFECTIVO'
 
       if (origenT === 'EFECTIVO' && destinoT === 'BANCO') {
         ajusteEfectivo -= montoT;
@@ -3481,7 +3486,9 @@ app.get('/api/caja/resumen', async (req, res) => {
     const montoInicialTotal = Number(cajaActiva.monto_inicial_efectivo) + Number(cajaActiva.monto_inicial_banco);
     const totalIngresos = Number(ingresos[0]?.total_ingresos || 0);
     const totalEgresos = Number(egresos[0]?.total_egresos || 0);
+    
     const saldoTEKC = montoInicialTotal + totalIngresos - totalEgresos;
+
 
     // E) Lista de movimientos unificada para el historial
     const [movimientos] = await db.query(
@@ -3543,6 +3550,7 @@ app.get('/api/caja/resumen', async (req, res) => {
 
        UNION ALL
 
+       -- 🌟 NUEVO: Ventas de Bodega (Cliente 234) como Ingreso en Efectivo
        (SELECT 
           p.id_pedido AS id,
           'INGRESO' COLLATE utf8mb4_unicode_ci AS tipo,
@@ -3582,7 +3590,7 @@ app.get('/api/caja/resumen', async (req, res) => {
           gt.fecha_entrega AS fecha
         FROM gastos_temporales gt
         INNER JOIN empleados emp ON gt.id_empleado = emp.id_empleado
-        WHERE gt.estatus = 'PENDIENTE')
+        WHERE gt.estatus = 'PENDIENTE' AND gt.fecha_entrega >= ?)
 
        UNION ALL
 
@@ -3599,7 +3607,7 @@ app.get('/api/caja/resumen', async (req, res) => {
         WHERE e.fecha_hora >= ? AND e.id_categoria = 15)
 
        ORDER BY fecha DESC`,
-      [fechaInicio, fechaInicio, fechaInicio, fechaInicio, fechaInicio]
+      [fechaInicio, fechaInicio, fechaInicio, fechaInicio, fechaInicio, fechaInicio] 
     );
 
     res.json({
@@ -3620,11 +3628,11 @@ app.get('/api/caja/resumen', async (req, res) => {
       },
       movimientos
     });
+
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
-
 
 // Endpoint para Transferencia / Movimiento Interno entre Cajas
 app.post('/api/caja/transferencia', async (req, res) => {
@@ -6080,4 +6088,3 @@ app.get('/stock', async (req, res) => {
 const PORT = process.env.PORT || 3000
 app.listen(PORT, () => {
   console.log('ERP corriendo en puerto', PORT)
-})
