@@ -1,4 +1,3 @@
-
 console.log("🔥 VERSION:", "22 JUNIO");
 console.log("🌐 DB:", process.env.DB_NAME);
 
@@ -6088,3 +6087,4 @@ app.get('/stock', async (req, res) => {
 const PORT = process.env.PORT || 3000
 app.listen(PORT, () => {
   console.log('ERP corriendo en puerto', PORT)
+})
