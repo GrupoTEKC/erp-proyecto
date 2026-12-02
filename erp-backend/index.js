@@ -3999,21 +3999,22 @@ app.post('/api/gastos-temporales/:id/comprobar', async (req, res) => {
 
 
 app.post('/api/caja/cerrar-y-abrir', async (req, res) => {
-  const { 
-    monto_cierre_efectivo, 
-    monto_cierre_banco, 
-    observaciones, 
-    id_usuario 
+  const {
+    monto_cierre_efectivo,
+    monto_cierre_banco,
+    observaciones,
+    id_usuario,
+    auditoria_saldos
   } = req.body
 
-  const connection = await db.getConnection() // Obtener conexión para transacción
+  const connection = await db.getConnection()
 
   try {
     await connection.beginTransaction()
 
-    // 1. Obtener caja abierta
+    // 1. Obtener caja abierta actual
     const [cajas] = await connection.query(
-      `SELECT * FROM caja_apertura_cierre WHERE estatus = 'ABIERTA' ORDER BY id_caja DESC LIMIT 1`
+      `SELECT * FROM caja_apertura_cierre WHERE estatus = 'ABIERTA' ORDER BY id_caja DESC LIMIT 1 FOR UPDATE`
     )
 
     if (!cajas.length) {
@@ -4025,27 +4026,63 @@ app.post('/api/caja/cerrar-y-abrir', async (req, res) => {
     const cajaActual = cajas[0]
     const hoy = new Date().toISOString().split('T')[0]
 
-    // 2. Cerrar caja previa
+    // 2. Extraer los 5 montos de auditoría (si vienen en auditoria_saldos, o usar fallback seguro)
+    const auditoriaSaldoTekc =
+      auditoria_saldos?.saldo_tekc !== undefined && auditoria_saldos?.saldo_tekc !== null
+        ? Number(auditoria_saldos.saldo_tekc)
+        : Number(monto_cierre_efectivo || 0) + Number(monto_cierre_banco || 0)
+
+    const auditoriaEfectivo =
+      auditoria_saldos?.efectivo !== undefined && auditoria_saldos?.efectivo !== null
+        ? Number(auditoria_saldos.efectivo)
+        : Number(monto_cierre_efectivo || 0)
+
+    const auditoriaBanco =
+      auditoria_saldos?.banco !== undefined && auditoria_saldos?.banco !== null
+        ? Number(auditoria_saldos.banco)
+        : Number(monto_cierre_banco || 0)
+
+    const auditoriaTotalIngresos =
+      auditoria_saldos?.total_ingresos !== undefined && auditoria_saldos?.total_ingresos !== null
+        ? Number(auditoria_saldos.total_ingresos)
+        : 0
+
+    const auditoriaTotalEgresos =
+      auditoria_saldos?.total_egresos !== undefined && auditoria_saldos?.total_egresos !== null
+        ? Number(auditoria_saldos.total_egresos)
+        : 0
+
+    // 3. Cerrar caja previa guardando fecha_fin, montos de cierre y las 5 columnas de auditoría
     await connection.query(
       `UPDATE caja_apertura_cierre 
        SET fecha_fin = ?, 
            monto_cierre_efectivo = ?, 
            monto_cierre_banco = ?, 
+           auditoria_saldo_tekc = ?,
+           auditoria_efectivo = ?,
+           auditoria_banco = ?,
+           auditoria_total_ingresos = ?,
+           auditoria_total_egresos = ?,
            estatus = 'CERRADA', 
            observaciones = ?, 
            id_usuario_cierre = ? 
        WHERE id_caja = ?`,
       [
-        hoy, 
-        monto_cierre_efectivo, 
-        monto_cierre_banco, 
-        observaciones || null, 
-        id_usuario || null, 
+        hoy,
+        monto_cierre_efectivo,
+        monto_cierre_banco,
+        auditoriaSaldoTekc,
+        auditoriaEfectivo,
+        auditoriaBanco,
+        auditoriaTotalIngresos,
+        auditoriaTotalEgresos,
+        observaciones || null,
+        id_usuario || null,
         cajaActual.id_caja
       ]
     )
 
-    // 3. Abrir nuevo período
+    // 4. Abrir nuevo período con los saldos confirmados como apertura
     const [nuevoRegistro] = await connection.query(
       `INSERT INTO caja_apertura_cierre 
        (fecha_inicio, monto_inicial_efectivo, monto_inicial_banco, estatus, id_usuario_apertura) 
@@ -4053,7 +4090,7 @@ app.post('/api/caja/cerrar-y-abrir', async (req, res) => {
       [hoy, monto_cierre_efectivo, monto_cierre_banco, id_usuario || null]
     )
 
-    await connection.commit() // Confirmar ambas operaciones
+    await connection.commit()
     connection.release()
 
     res.json({
@@ -4061,13 +4098,13 @@ app.post('/api/caja/cerrar-y-abrir', async (req, res) => {
       message: 'Período cerrado y nueva caja iniciada con éxito',
       nueva_caja_id: nuevoRegistro.insertId
     })
-
   } catch (err) {
-    await connection.rollback() // Deshacer cambios si algo falla
+    await connection.rollback()
     connection.release()
     res.status(500).json({ ok: false, error: err.message })
   }
 })
+
 
 
 // =============================
