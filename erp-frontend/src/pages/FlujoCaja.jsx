@@ -440,7 +440,8 @@ function FlujoCaja() {
   const [saldos, setSaldos] = useState({ efectivo: 0, banco: 0, total_ingresos: 0, total_egresos: 0, saldo_tekc: 0 })
   const [movimientos, setMovimientos] = useState([])
   const [cargandoResumen, setCargandoResumen] = useState(true)
-
+  const [cerrandoMes, setCerrandoMes] = useState(false)
+  
   const [filtroTipo, setFiltroTipo] = useState('TODOS')
   const [filtroPedido, setFiltroPedido] = useState('TODOS')
   const [busquedaTienda, setBusquedaTienda] = useState('')
@@ -567,6 +568,56 @@ function FlujoCaja() {
     }
   }
 
+  const handleCerrarMes = async () => {
+    if (cerrandoMes) return
+
+    const efectivoActual = Number(saldos.efectivo || 0)
+    const bancoActual = Number(saldos.banco || 0)
+
+    const confirmado = window.confirm(
+      `¿Seguro que estos montos de inicio de mes son correctos?\n\n` +
+      `Efectivo: $${efectivoActual.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n` +
+      `Banco: $${bancoActual.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n\n` +
+      `Una vez confirmado, estos montos quedarán guardados como apertura de caja y no podrán modificarse sin acudir con el programador.`
+    )
+
+    if (!confirmado) return
+
+    setCerrandoMes(true)
+    try {
+      const res = await fetch(`${API}/api/caja/cerrar-y-abrir`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          monto_cierre_efectivo: efectivoActual,
+          monto_cierre_banco: bancoActual,
+          auditoria_saldos: {
+            saldo_tekc: Number(saldos.saldo_tekc || 0),
+            efectivo: efectivoActual,
+            banco: bancoActual,
+            total_ingresos: Number(saldos.total_ingresos || 0),
+            total_egresos: Number(saldos.total_egresos || 0)
+          },
+          observaciones: 'Cierre de mes confirmado desde FlujoCaja'
+        })
+      })
+
+      const data = await res.json()
+      if (res.ok && data.success) {
+        alert('¡Cierre de mes guardado y apertura de caja registrada con éxito!')
+        await cargarResumenCaja()
+        await cargarGastosTemporales()
+      } else {
+        alert(`Error: ${data.error || 'No se pudo realizar el cierre de mes'}`)
+      }
+    } catch (err) {
+      console.error('Error al cerrar mes:', err)
+      alert('Error de conexión con el servidor.')
+    } finally {
+      setCerrandoMes(false)
+    }
+  }
+  
   useEffect(() => {
     cargarResumenCaja()
     cargarGastosTemporales()
@@ -1378,8 +1429,8 @@ function FlujoCaja() {
         </div>
       </header>
 
-      {/* 🌟 BOTÓN DE HACER MOVIMIENTO EN CAJA */}
-      <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '15px' }}>
+     {/* 🌟 BOTONES DE ACCIÓN DE CAJA */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
         <button
           type="button"
           onClick={() => setModalMovimientoAbierto(true)}
@@ -1400,7 +1451,32 @@ function FlujoCaja() {
         >
           🔄 Hacer movimiento en caja
         </button>
+
+        <button
+          type="button"
+          onClick={handleCerrarMes}
+          disabled={cerrandoMes}
+          style={{
+            backgroundColor: '#1e293b',
+            color: '#fff',
+            border: 'none',
+            padding: '10px 18px',
+            borderRadius: '8px',
+            fontSize: '14px',
+            fontWeight: 'bold',
+            cursor: cerrandoMes ? 'not-allowed' : 'pointer',
+            opacity: cerrandoMes ? 0.7 : 1,
+            boxShadow: '0 2px 4px rgba(0,0,0,0.15)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            marginLeft: 'auto'
+          }}
+        >
+          {cerrandoMes ? '⏳ Cerrando mes...' : '🔒 Cierre de mes'}
+        </button>
       </div>
+      
 
       {/* TARJETAS DE SALDOS (KPIs) */}
       <div style={styles.kpiGrid}>
