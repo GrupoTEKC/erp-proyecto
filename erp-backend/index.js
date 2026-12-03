@@ -2444,6 +2444,174 @@ app.post('/api/prestamos/diversos', async (req, res) => {
 });
 
 
+app.get('/cuentas-por-pagar/desglose-proveedores', async (req, res) => {
+  try {
+    const [rows] = await db.query(`
+      WITH detalles_ordenados AS (
+          SELECT
+              d.id_detalle,
+              d.id_prestamo,
+              d.nombre_material,
+              d.unidad_medida,
+              d.cantidad,
+              d.toneladas_equivalentes,
+              d.precio_unitario,
+              d.subtotal,
+              ROW_NUMBER() OVER (
+                  PARTITION BY d.id_prestamo
+                  ORDER BY d.id_detalle ASC
+              ) AS num_linea_detalle
+          FROM prestamos_proveedor_detalle d
+      ),
+      abonos_ordenados AS (
+          SELECT
+              a.id_abono,
+              a.id_prestamo,
+              a.numero_periodo,
+              a.monto_abonado,
+              a.origen_pago,
+              a.cuenta_bancaria_salida,
+              a.responsable_pago,
+              a.num_comprobante,
+              a.fecha_abono,
+              a.fecha_real_pago,
+              ROW_NUMBER() OVER (
+                  PARTITION BY a.id_prestamo
+                  ORDER BY a.fecha_abono ASC, a.id_abono ASC
+              ) AS num_linea_abono
+          FROM prestamos_abonos a
+      ),
+      lineas_por_prestamo AS (
+          SELECT
+              COALESCE(det.id_prestamo, ab.id_prestamo) AS id_prestamo,
+              COALESCE(det.num_linea_detalle, ab.num_linea_abono) AS num_linea,
+              det.id_detalle,
+              det.nombre_material,
+              det.unidad_medida,
+              det.cantidad,
+              det.toneladas_equivalentes,
+              det.precio_unitario,
+              det.subtotal,
+              ab.id_abono,
+              ab.numero_periodo,
+              ab.monto_abonado,
+              ab.origen_pago,
+              ab.cuenta_bancaria_salida,
+              ab.num_comprobante,
+              ab.fecha_abono
+          FROM detalles_ordenados det
+          LEFT JOIN abonos_ordenados ab
+              ON ab.id_prestamo = det.id_prestamo
+             AND ab.num_linea_abono = det.num_linea_detalle
+
+          UNION ALL
+
+          -- Si un préstamo tiene MÁS abonos que productos, aquí salen los abonos restantes
+          -- alineados al mismo préstamo sin duplicar productos
+          SELECT
+              ab.id_prestamo,
+              ab.num_linea_abono AS num_linea,
+              NULL AS id_detalle,
+              NULL AS nombre_material,
+              NULL AS unidad_medida,
+              NULL AS cantidad,
+              NULL AS toneladas_equivalentes,
+              NULL AS precio_unitario,
+              NULL AS subtotal,
+              ab.id_abono,
+              ab.numero_periodo,
+              ab.monto_abonado,
+              ab.origen_pago,
+              ab.cuenta_bancaria_salida,
+              ab.num_comprobante,
+              ab.fecha_abono
+          FROM abonos_ordenados ab
+          LEFT JOIN detalles_ordenados det
+              ON det.id_prestamo = ab.id_prestamo
+             AND det.num_linea_detalle = ab.num_linea_abono
+          WHERE det.id_detalle IS NULL
+      )
+      SELECT
+          p.id_prestamo,
+          p.prestamista,
+          p.numero_nota,
+          p.fecha_recepcion,
+          l.num_linea,
+          l.cantidad,
+          l.unidad_medida,
+          CONCAT(
+              TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM CAST(l.cantidad AS CHAR))),
+              ' ',
+              LOWER(l.unidad_medida)
+          ) AS cantidad_con_unidad,
+          l.nombre_material,
+          l.precio_unitario AS costo_unitario,
+          CONCAT(
+              '$',
+              FORMAT(l.precio_unitario, 2),
+              ' / ',
+              LOWER(l.unidad_medida)
+          ) AS costo_por_unidad,
+          l.subtotal AS subtotal_producto,
+          p.monto_total_pagar AS total_prestamo,
+          p.saldo_pendiente,
+          p.estatus,
+          l.monto_abonado,
+          l.origen_pago,
+          l.fecha_abono
+      FROM prestamos p
+      LEFT JOIN lineas_por_prestamo l
+          ON l.id_prestamo = p.id_prestamo
+      WHERE p.tipo_deuda = 'PROVEEDORES'
+      ORDER BY
+          p.fecha_recepcion DESC,
+          p.id_prestamo DESC,
+          l.num_linea ASC
+    `)
+
+    // Agrupación ordenada por préstamo para facilitar la renderización alineada en el frontend
+    const mapaPrestamos = new Map()
+
+    for (const row of rows) {
+      if (!mapaPrestamos.has(row.id_prestamo)) {
+        mapaPrestamos.set(row.id_prestamo, {
+          id_prestamo: row.id_prestamo,
+          prestamista: row.prestamista,
+          numero_nota: row.numero_nota,
+          fecha_recepcion: row.fecha_recepcion,
+          total_prestamo: row.total_prestamo,
+          saldo_pendiente: row.saldo_pendiente,
+          estatus: row.estatus,
+          lineas: []
+        })
+      }
+
+      mapaPrestamos.get(row.id_prestamo).lineas.push({
+        num_linea: row.num_linea,
+        cantidad: row.cantidad,
+        unidad_medida: row.unidad_medida,
+        cantidad_con_unidad: row.cantidad_con_unidad,
+        nombre_material: row.nombre_material,
+        costo_unitario: row.costo_unitario,
+        costo_por_unidad: row.costo_por_unidad,
+        subtotal_producto: row.subtotal_producto,
+        monto_abonado: row.monto_abonado,
+        origen_pago: row.origen_pago,
+        fecha_abono: row.fecha_abono
+      })
+    }
+
+    res.json({
+      total_registros: rows.length,
+      prestamos: Array.from(mapaPrestamos.values()),
+      filas: rows
+    })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: err.message })
+  }
+})
+
 
 // =============================
 // CHOFERES
