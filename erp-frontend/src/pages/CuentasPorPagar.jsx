@@ -790,13 +790,14 @@ function CuentasPorPagar() {
             {prestamosFiltrados.length === 0 ? (
               <p style={{ fontSize: '13px', color: '#475569', margin: 0 }}>No hay deudas en esta clasificación.</p>
             ) : (
-              prestamosFiltrados.map((p, idxP) => {
+              prestamosFiltrados.map((p) => {
                 const totalPagado = Number(p.monto_pagado || 0)
                 const totalMonto = Number(p.monto_original || 1)
                 const pct = Math.min(100, Math.round((totalPagado / totalMonto) * 100))
                 const colorHex = p.color_identificador || vino
                 const esCirculante = p.clasificacion_pasivo === 'CIRCULANTE' || (Number(p.plazos_restantes ?? p.plazos_meses) <= 12)
-                const fondoTarjeta = idxP % 2 === 0 ? '#FFF5F5' : '#FFFFFF'
+                const estaLiquidado = p.estatus === 'LIQUIDADO' || Number(p.saldo_pendiente) === 0 || pct >= 100
+                const fondoTarjeta = estaLiquidado ? '#ECFDF5' : '#FFFFFF'
 
                 return (
                   <div key={p.id_prestamo} style={{ padding: '12px', border: '1px solid #ccc', borderRadius: '6px', backgroundColor: fondoTarjeta }}>
@@ -900,7 +901,7 @@ function CuentasPorPagar() {
                         const colorHex = ev.color || vino
 
                         return (
-                          <div key={evIdx} style={{ backgroundColor: ev.pagado ? '#f5f5f5' : '#FFFFFF', borderLeft: `4px solid ${ev.pagado ? '#071849' : colorHex}`, border: '1px solid #ccc', borderRadius: '4px', padding: '6px 8px', cursor: 'pointer' }}
+                          <div key={evIdx} style={{ backgroundColor: ev.pagado ? '#ECFDF5' : '#FFFFFF', borderLeft: `4px solid ${ev.pagado ? '#15803D' : colorHex}`, border: '1px solid #ccc', borderRadius: '4px', padding: '6px 8px', cursor: 'pointer' }}
                             onClick={() => {
                               if (ev.pagado && !window.confirm(`El pago de la cuota #${ev.numero_periodo} ya fue realizado.\n\n¿Desea registrar un nuevo abono?`)) return
                               setModalAbono({ id_prestamo: ev.id_prestamo, prestamista: ev.prestamista, numero_periodo: ev.numero_periodo, monto_cuota_sugerida: ev.monto_sugerido })
@@ -910,7 +911,7 @@ function CuentasPorPagar() {
                               {ev.prestamista} {ev.numero_nota && <strong style={{ color: '#071849' }}>(Nota: {ev.numero_nota})</strong>}
                             </div>
                             <div style={{ color: '#1E293B', fontSize: '11px', marginTop: '2px' }}>Cuota #{ev.numero_periodo}: <strong style={{ color: '#071849' }}>${Number(ev.monto_sugerido).toLocaleString()}</strong></div>
-                            {ev.pagado ? <div style={{ color: '#071849', fontWeight: '700', fontSize: '10px', marginTop: '3px' }}>✓ Abonado</div> : esVencido ? <div style={{ color: vino, fontWeight: '700', fontSize: '10px', marginTop: '3px' }}>⚠️ Vencido</div> : <div style={{ color: '#1E293B', fontWeight: '700', fontSize: '10px', marginTop: '3px' }}>• Pendiente</div>}
+                            {ev.pagado ? <div style={{ color: '#15803D', fontWeight: '700', fontSize: '10px', marginTop: '3px' }}>✓ Abonado</div> : esVencido ? <div style={{ color: vino, fontWeight: '700', fontSize: '10px', marginTop: '3px' }}>⚠️ Vencido</div> : <div style={{ color: '#1E293B', fontWeight: '700', fontSize: '10px', marginTop: '3px' }}>• Pendiente</div>}
                           </div>
                         )
                       })}
