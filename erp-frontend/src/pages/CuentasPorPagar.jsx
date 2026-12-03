@@ -950,8 +950,8 @@ function CuentasPorPagar() {
                   <tbody>
                     {desgloseVisible.map((prestamo, pIdx) => {
                       const lineas = prestamo.lineas && prestamo.lineas.length > 0 ? prestamo.lineas : [{}]
-                      // Alterna todo el bloque de una nota/préstamo entre rojo muy ligero y blanco
-                      const fondoNota = pIdx % 2 === 0 ? '#FFF1F2' : '#FFFFFF'
+                      // Azul marino muy claro (en lugar de azul cielo)
+                      const fondoNota = pIdx % 2 === 0 ? '#E2E8F0' : '#FFFFFF'
                       const esUltimaNota = pIdx === desgloseVisible.length - 1
 
                       return lineas.map((linea, lIdx) => {
