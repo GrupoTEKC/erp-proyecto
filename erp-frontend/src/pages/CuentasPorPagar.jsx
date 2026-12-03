@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import logo from "../assets/TRANSPARENTE.png"
 
 const API = "https://erp-proyecto-production.up.railway.app"
+const vino = '#8B1E1E'
 
 const styles = {
   page: {
@@ -199,6 +200,48 @@ const styles = {
     padding: '2px 8px',
     borderRadius: '4px',
     border: '1px solid #93C5FD'
+  },
+  reporteCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: '12px',
+    padding: '24px',
+    border: '1px solid #E2E8F0',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+    boxSizing: 'border-box',
+    marginTop: '24px',
+    width: '100%'
+  },
+  reporteTitle: {
+    color: '#071849',
+    fontSize: '18px',
+    fontWeight: '800',
+    margin: '0 0 12px 0',
+    textTransform: 'uppercase',
+    letterSpacing: '0.5px',
+    borderBottom: `2px solid ${vino}`,
+    paddingBottom: '8px'
+  },
+  table: {
+    width: '100%',
+    borderCollapse: 'collapse',
+    border: '1px solid #ccc',
+    marginTop: 10
+  },
+  th: {
+    textAlign: 'center',
+    padding: 10,
+    border: '1px solid #ccc',
+    background: '#f5f5f5',
+    color: '#071849',
+    fontWeight: '700',
+    fontSize: '13px'
+  },
+  td: {
+    textAlign: 'center',
+    padding: 10,
+    border: '1px solid #ccc',
+    fontSize: '13px',
+    color: '#1E293B'
   }
 }
 
@@ -208,6 +251,10 @@ function CuentasPorPagar() {
   const [prestamos, setPrestamos] = useState([])
   const [eventos, setEventos] = useState([])
   const [cargando, setCargando] = useState(true)
+
+  // Estado para el desglose detallado de proveedores
+  const [desgloseProveedores, setDesgloseProveedores] = useState([])
+  const [cargandoDesglose, setCargandoDesglose] = useState(false)
 
   // Filtro de Pasivos (TODOS, CIRCULANTES, FIJOS)
   const [filtroTipoPasivo, setFiltroTipoPasivo] = useState("TODOS")
@@ -224,7 +271,7 @@ function CuentasPorPagar() {
 
   // Catálogo de materias primas para proveedores
   const [materiasPrimasCatalogo, setMateriasPrimasCatalogo] = useState([])
-  
+
   // Lista de productos del proveedor con 1 renglón inicial
   const [productosProveedor, setProductosProveedor] = useState([
     { id_materia: "", nombre_material: "", unidad_medida: "TONELADA", cantidad: "", toneladas_equivalentes: 0, precio_unitario: "", subtotal: 0 }
@@ -287,11 +334,24 @@ function CuentasPorPagar() {
   const totalProveedorCalculado = productosProveedor.reduce((acc, p) => acc + (Number(p.subtotal) || 0), 0)
 
   // Validación para habilitar guardar según el tipo de deuda
-  const esValidoGuardar = formPrestamo.tipo_deuda === "PROVEEDORES" 
+  const esValidoGuardar = formPrestamo.tipo_deuda === "PROVEEDORES"
     ? (formPrestamo.prestamista.trim() !== "" && productosProveedor.some(p => p.id_materia && Number(p.cantidad) > 0))
     : formPrestamo.tipo_deuda === "DIVERSOS"
     ? (formPrestamo.prestamista.trim() !== "" && montoOriginalNum > 0 && montoCuotaNum > 0 && plazosMesesNum > 0)
     : (montoOriginalNum > 0 && plazosMesesNum > 0 && montoCuotaNum > 0 && montoTotalPagarFinanciero >= montoOriginalNum)
+
+  const cargarDesgloseProveedores = async () => {
+    setCargandoDesglose(true)
+    try {
+      const res = await fetch(`${API}/cuentas-por-pagar/desglose-proveedores`)
+      const data = await res.json()
+      setDesgloseProveedores(data.prestamos || [])
+    } catch (err) {
+      console.error("Error al cargar desglose de proveedores:", err)
+    } finally {
+      setCargandoDesglose(false)
+    }
+  }
 
   const cargarDatos = async () => {
     setCargando(true)
@@ -308,6 +368,8 @@ function CuentasPorPagar() {
       if (dataMp.success) {
         setMateriasPrimasCatalogo(dataMp.data || [])
       }
+
+      await cargarDesgloseProveedores()
     } catch (err) {
       console.error("Error al cargar datos:", err)
     } finally {
@@ -425,7 +487,7 @@ function CuentasPorPagar() {
         const bodyData = {
           prestamista: formPrestamo.prestamista,
           monto_original: formPrestamo.monto_original,
-          monto_cuota_sugerida: formPrestamo.monto_cuota_sugerida, // <-- Enviando la cuota sugerida real
+          monto_cuota_sugerida: formPrestamo.monto_cuota_sugerida,
           plazos_meses: formPrestamo.plazos_meses,
           frecuencia: formPrestamo.frecuencia,
           fecha_creacion: formPrestamo.fecha_creacion_credito,
@@ -624,9 +686,35 @@ function CuentasPorPagar() {
     }
   }
 
+  const formatearMoneda = (valor) => {
+    if (valor === null || valor === undefined || valor === "") return "—"
+    const num = Number(valor)
+    if (Number.isNaN(num)) return "—"
+    return `$${num.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  }
+
+  const formatearFecha = (fechaStr) => {
+    if (!fechaStr) return "—"
+    const parteFecha = String(fechaStr).split('T')[0]
+    const partes = parteFecha.split('-')
+    if (partes.length !== 3) return fechaStr
+    const fechaObj = new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]))
+    if (Number.isNaN(fechaObj.getTime())) return fechaStr
+    return fechaObj.toLocaleDateString('es-MX', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    })
+  }
+
+  const desgloseVisible = desgloseProveedores.filter(
+    (item) => prestamosSeleccionados.includes(item.id_prestamo) && idsPrestamosVisibles.includes(item.id_prestamo)
+  )
+
   return (
     <div style={styles.page}>
-      
+
       {!menuAbierto && (
         <button style={styles.hamburger} onClick={() => setMenuAbierto(true)}>
           ☰
@@ -668,7 +756,7 @@ function CuentasPorPagar() {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '28px', width: '100%', alignItems: 'start' }}>
-        
+
         <div style={styles.cardPanel}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
             <img src={logo} alt="Logo" style={{ height: 128, objectFit: "contain" }} />
@@ -687,9 +775,9 @@ function CuentasPorPagar() {
               value={filtroTipoPasivo}
               onChange={(e) => setFiltroTipoPasivo(e.target.value)}
             >
-             <option value="TODOS">TODOS (Circulantes y Fijos)</option>
-             <option value="CIRCULANTES">PASIVOS CIRCULANTES</option>
-             <option value="FIJOS">PASIVOS FIJOS</option>
+              <option value="TODOS">TODOS (Circulantes y Fijos)</option>
+              <option value="CIRCULANTES">PASIVOS CIRCULANTES</option>
+              <option value="FIJOS">PASIVOS FIJOS</option>
             </select>
           </div>
 
@@ -718,10 +806,10 @@ function CuentasPorPagar() {
                         />
                         <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: colorHex, flexShrink: 0 }} />
                         <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {p.prestamista} {p.numero_nota && <strong style={{ color: '#0F172A' }}>(Nota: {p.numero_nota})</strong>}
+                          {p.prestamista} {p.numero_nota && <strong style={{ color: '#0F172A' }}>(Nota: {p.numero_nota})</strong>}
                         </span>
                       </label>
-                      
+
                       <button
                         style={{ border: 'none', background: 'none', color: '#64748B', cursor: 'pointer', fontSize: '14px', padding: '2px 4px' }}
                         onClick={(e) => { e.preventDefault(); handleVerHistorial(p.id_prestamo); }}
@@ -755,75 +843,146 @@ function CuentasPorPagar() {
             )}
           </div>
         </div>
-        
-        <div style={styles.cardPanel}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
-            <h2 style={{ margin: 0, fontSize: '22px', color: '#1E293B', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span>📅</span> {nombresMeses[mesSeleccionado]} {anioSeleccionado}
-            </h2>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <button style={styles.botonNav} onClick={() => cambiarMes(-1)}>◀</button>
-              <select style={styles.selectFiltro} value={mesSeleccionado} onChange={(e) => setMesSeleccionado(parseInt(e.target.value))}>
-                {nombresMeses.map((m, idx) => (<option key={idx} value={idx}>{m}</option>))}
-              </select>
-              <select style={styles.selectFiltro} value={anioSeleccionado} onChange={(e) => setAnioSeleccionado(parseInt(e.target.value))}>
-                {[2025, 2026, 2027, 2028].map((a) => (<option key={a} value={a}>{a}</option>))}
-              </select>
-              <button style={styles.botonNav} onClick={() => cambiarMes(1)}>▶</button>
-              <button style={{ ...styles.botonOutlined, marginLeft: '8px' }} onClick={() => { setMesSeleccionado(hoy.getMonth()); setAnioSeleccionado(hoy.getFullYear()) }}>
-                Mes Actual
-              </button>
+        {/* COLUMNA DERECHA: CALENDARIO + REPORTE DEBAJO DEL CALENDARIO */}
+        <div style={{ width: '100%', minWidth: 0 }}>
+          <div style={styles.cardPanel}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+              <h2 style={{ margin: 0, fontSize: '22px', color: '#1E293B', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span>📅</span> {nombresMeses[mesSeleccionado]} {anioSeleccionado}
+              </h2>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <button style={styles.botonNav} onClick={() => cambiarMes(-1)}>◀</button>
+                <select style={styles.selectFiltro} value={mesSeleccionado} onChange={(e) => setMesSeleccionado(parseInt(e.target.value))}>
+                  {nombresMeses.map((m, idx) => (<option key={idx} value={idx}>{m}</option>))}
+                </select>
+                <select style={styles.selectFiltro} value={anioSeleccionado} onChange={(e) => setAnioSeleccionado(parseInt(e.target.value))}>
+                  {[2025, 2026, 2027, 2028].map((a) => (<option key={a} value={a}>{a}</option>))}
+                </select>
+                <button style={styles.botonNav} onClick={() => cambiarMes(1)}>▶</button>
+                <button style={{ ...styles.botonOutlined, marginLeft: '8px' }} onClick={() => { setMesSeleccionado(hoy.getMonth()); setAnioSeleccionado(hoy.getFullYear()) }}>
+                  Mes Actual
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', backgroundColor: '#8B1E1E', color: '#FFFFFF', borderRadius: '8px 8px 0 0', fontWeight: '700', fontSize: '13px', textAlign: 'center', padding: '12px 0' }}>
+              <span>LUN</span><span>MAR</span><span>MIÉ</span><span>JUE</span><span>VIE</span><span>SÁB</span><span>DOM</span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', borderLeft: '1px solid #E2E8F0', borderBottom: '1px solid #E2E8F0', borderRadius: '0 0 8px 8px', overflow: 'hidden' }}>
+              {diasCalendario.map((fechaObj, idx) => {
+                if (!fechaObj) return <div key={idx} style={{ minHeight: '120px', backgroundColor: '#F8FAFC', borderRight: '1px solid #E2E8F0', borderTop: '1px solid #E2E8F0' }} />
+
+                const y = fechaObj.getFullYear()
+                const m = String(fechaObj.getMonth() + 1).padStart(2, '0')
+                const d = String(fechaObj.getDate()).padStart(2, '0')
+                const isoFecha = `${y}-${m}-${d}`
+                const esHoy = isoFecha === hoyISO
+                const eventosDelDia = eventos.filter(ev => ev.fecha_programada === isoFecha && prestamosSeleccionados.includes(ev.id_prestamo) && idsPrestamosVisibles.includes(ev.id_prestamo))
+
+                return (
+                  <div key={idx} style={{ minHeight: '120px', padding: '8px', borderRight: '1px solid #E2E8F0', borderTop: '1px solid #E2E8F0', backgroundColor: esHoy ? '#FEF2F2' : '#FFFFFF', boxSizing: 'border-box' }}>
+                    <div style={{ textAlign: 'right', marginBottom: '6px' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', padding: '3px 7px', borderRadius: '12px', backgroundColor: esHoy ? '#8B1E1E' : 'transparent', color: esHoy ? '#FFFFFF' : '#64748B' }}>
+                        {fechaObj.getDate()}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {eventosDelDia.map((ev, evIdx) => {
+                        const esVencido = ev.fecha_programada < hoyISO && ev.estatus_prestamo !== 'LIQUIDADO' && !ev.pagado
+                        const colorHex = ev.color || '#8B1E1E'
+
+                        return (
+                          <div key={evIdx} style={{ backgroundColor: ev.pagado ? '#F0FDF4' : '#FFFFFF', borderLeft: `4px solid ${ev.pagado ? '#16A34A' : colorHex}`, border: '1px solid #E2E8F0', borderRadius: '4px', padding: '6px 8px', cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}
+                            onClick={() => {
+                              if (ev.pagado && !window.confirm(`El pago de la cuota #${ev.numero_periodo} ya fue realizado.\n\n¿Desea registrar un nuevo abono?`)) return
+                              setModalAbono({ id_prestamo: ev.id_prestamo, prestamista: ev.prestamista, numero_periodo: ev.numero_periodo, monto_cuota_sugerida: ev.monto_sugerido })
+                              setFormAbono((prev) => ({ ...prev, monto_abonado: ev.monto_sugerido }))
+                            }}>
+                            <div style={{ fontWeight: '700', color: '#1E293B', fontSize: '12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {ev.prestamista} {ev.numero_nota && <strong style={{ color: '#0F172A' }}>(Nota: {ev.numero_nota})</strong>}
+                            </div>
+                            <div style={{ color: '#475569', fontSize: '11px', marginTop: '2px' }}>Cuota #{ev.numero_periodo}: <strong style={{ color: '#0F172A' }}>${Number(ev.monto_sugerido).toLocaleString()}</strong></div>
+                            {ev.pagado ? <div style={{ color: '#16A34A', fontWeight: '700', fontSize: '10px', marginTop: '3px' }}>✓ Abonado</div> : esVencido ? <div style={{ color: '#DC2626', fontWeight: '700', fontSize: '10px', marginTop: '3px' }}>⚠️ Vencido</div> : <div style={{ color: '#D97706', fontWeight: '600', fontSize: '10px', marginTop: '3px' }}>• Pendiente</div>}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', backgroundColor: '#8B1E1E', color: '#FFFFFF', borderRadius: '8px 8px 0 0', fontWeight: '700', fontSize: '13px', textAlign: 'center', padding: '12px 0' }}>
-            <span>LUN</span><span>MAR</span><span>MIÉ</span><span>JUE</span><span>VIE</span><span>SÁB</span><span>DOM</span>
-          </div>
+          {/* TABLA DESGLOSE DETALLADO DE PROVEEDORES DEBAJO DEL CALENDARIO */}
+          <div style={styles.reporteCard}>
+            <h2 style={styles.reporteTitle}>DESGLOSE DETALLADO DE PROVEEDORES</h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', borderLeft: '1px solid #E2E8F0', borderBottom: '1px solid #E2E8F0', borderRadius: '0 0 8px 8px', overflow: 'hidden' }}>
-            {diasCalendario.map((fechaObj, idx) => {
-              if (!fechaObj) return <div key={idx} style={{ minHeight: '120px', backgroundColor: '#F8FAFC', borderRight: '1px solid #E2E8F0', borderTop: '1px solid #E2E8F0' }} />
+            {cargandoDesglose ? (
+              <p style={{ fontSize: '13px', color: '#64748B', margin: '12px 0' }}>Cargando desglose de proveedores...</p>
+            ) : desgloseVisible.length === 0 ? (
+              <p style={{ fontSize: '13px', color: '#64748B', margin: '12px 0' }}>No hay préstamos de proveedores para mostrar.</p>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={styles.table}>
+                  <thead>
+                    <tr>
+                      <th style={styles.th}>Fecha Recepción</th>
+                      <th style={styles.th}>Cantidad</th>
+                      <th style={styles.th}>No. Nota</th>
+                      <th style={styles.th}>Producto</th>
+                      <th style={styles.th}>Costo Unidad</th>
+                      <th style={styles.th}>Costo por Unidad</th>
+                      <th style={styles.th}>Subtotal</th>
+                      <th style={styles.th}>Total Préstamo</th>
+                      <th style={styles.th}>Abonos</th>
+                      <th style={styles.th}>Origen Pago</th>
+                      <th style={styles.th}>Fecha Abono</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {desgloseVisible.map((prestamo) => {
+                      const lineas = prestamo.lineas && prestamo.lineas.length > 0 ? prestamo.lineas : [{}]
+                      const fondoGrupo = prestamo.id_prestamo % 2 === 0 ? '#FFFFFF' : '#FAFAFA'
 
-              const y = fechaObj.getFullYear()
-              const m = String(fechaObj.getMonth() + 1).padStart(2, '0')
-              const d = String(fechaObj.getDate()).padStart(2, '0')
-              const isoFecha = `${y}-${m}-${d}`
-              const esHoy = isoFecha === hoyISO
-              const eventosDelDia = eventos.filter(ev => ev.fecha_programada === isoFecha && prestamosSeleccionados.includes(ev.id_prestamo) && idsPrestamosVisibles.includes(ev.id_prestamo))
+                      return lineas.map((linea, lIdx) => {
+                        const esPrimeraLinea = lIdx === 0
+                        const esUltimaLinea = lIdx === lineas.length - 1
 
-              return (
-                <div key={idx} style={{ minHeight: '120px', padding: '8px', borderRight: '1px solid #E2E8F0', borderTop: '1px solid #E2E8F0', backgroundColor: esHoy ? '#FEF2F2' : '#FFFFFF', boxSizing: 'border-box' }}>
-                  <div style={{ textAlign: 'right', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '12px', fontWeight: '700', padding: '3px 7px', borderRadius: '12px', backgroundColor: esHoy ? '#8B1E1E' : 'transparent', color: esHoy ? '#FFFFFF' : '#64748B' }}>
-                      {fechaObj.getDate()}
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    {eventosDelDia.map((ev, evIdx) => {
-                      const esVencido = ev.fecha_programada < hoyISO && ev.estatus_prestamo !== 'LIQUIDADO' && !ev.pagado
-                      const colorHex = ev.color || '#8B1E1E'
-
-                      return (
-                        <div key={evIdx} style={{ backgroundColor: ev.pagado ? '#F0FDF4' : '#FFFFFF', borderLeft: `4px solid ${ev.pagado ? '#16A34A' : colorHex}`, border: '1px solid #E2E8F0', borderRadius: '4px', padding: '6px 8px', cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}
-                          onClick={() => {
-                            if (ev.pagado && !window.confirm(`El pago de la cuota #${ev.numero_periodo} ya fue realizado.\n\n¿Desea registrar un nuevo abono?`)) return
-                            setModalAbono({ id_prestamo: ev.id_prestamo, prestamista: ev.prestamista, numero_periodo: ev.numero_periodo, monto_cuota_sugerida: ev.monto_sugerido })
-                            setFormAbono((prev) => ({ ...prev, monto_abonado: ev.monto_sugerido }))
-                          }}>
-                             <div style={{ fontWeight: '700', color: '#1E293B', fontSize: '12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                             {ev.prestamista} {ev.numero_nota && <strong style={{ color: '#0F172A' }}>(Nota: {ev.numero_nota})</strong>}
-                           </div>
-                          <div style={{ color: '#475569', fontSize: '11px', marginTop: '2px' }}>Cuota #{ev.numero_periodo}: <strong style={{ color: '#0F172A' }}>${Number(ev.monto_sugerido).toLocaleString()}</strong></div>
-                          {ev.pagado ? <div style={{ color: '#16A34A', fontWeight: '700', fontSize: '10px', marginTop: '3px' }}>✓ Abonado</div> : esVencido ? <div style={{ color: '#DC2626', fontWeight: '700', fontSize: '10px', marginTop: '3px' }}>⚠️ Vencido</div> : <div style={{ color: '#D97706', fontWeight: '600', fontSize: '10px', marginTop: '3px' }}>• Pendiente</div>}
-                        </div>
-                      )
+                        return (
+                          <tr
+                            key={`${prestamo.id_prestamo}-${lIdx}`}
+                            style={{
+                              backgroundColor: fondoGrupo,
+                              borderBottom: esUltimaLinea ? `2px solid ${vino}` : '1px solid #ccc'
+                            }}
+                          >
+                            <td style={styles.td}>{formatearFecha(prestamo.fecha_recepcion)}</td>
+                            <td style={styles.td}>{linea.cantidad_con_unidad || "—"}</td>
+                            <td style={{ ...styles.td, fontWeight: '700' }}>{prestamo.numero_nota || "—"}</td>
+                            <td style={styles.td}>{linea.nombre_material || "—"}</td>
+                            <td style={styles.td}>{formatearMoneda(linea.costo_unitario)}</td>
+                            <td style={styles.td}>{linea.costo_por_unidad || "—"}</td>
+                            <td style={styles.td}>{formatearMoneda(linea.subtotal_producto)}</td>
+                            <td style={{ ...styles.td, fontWeight: '700', color: vino }}>
+                              {esPrimeraLinea ? formatearMoneda(prestamo.total_prestamo) : ""}
+                            </td>
+                            <td style={{ ...styles.td, fontWeight: linea.monto_abonado ? '700' : '400' }}>
+                              {formatearMoneda(linea.monto_abonado)}
+                            </td>
+                            <td style={styles.td}>{linea.origen_pago || "—"}</td>
+                            <td style={styles.td}>{formatearFecha(linea.fecha_abono)}</td>
+                          </tr>
+                        )
+                      })
                     })}
-                  </div>
-                </div>
-              )
-            })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
 
