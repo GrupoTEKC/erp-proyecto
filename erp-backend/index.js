@@ -852,7 +852,6 @@ app.post('/egresos', async (req, res) => {
   }
 })
 
-
 // =============================
 // PEDIDO COMPLETO (PRO)
 // =============================
@@ -860,7 +859,70 @@ app.post('/pedidos-completo', async (req, res) => {
   const conn = await db.getConnection()
   try {
     const p = req.body
+    const yaPagado = Boolean(p.ya_pagado)
+
+    let folioLimpio = null
+    let metodoLimpio = null
+    let cuentaFinal = null
+    let nombreUsuarioLimpio = null
+    let fechaPagoLimpia = null
+    let idUsuarioPago = Number(p.id_vendedor) || 0
+
+    if (yaPagado) {
+      folioLimpio = p.folio ? String(p.folio).trim() : ''
+      if (!folioLimpio) {
+        return res.status(400).json({ error: 'El folio/nota es obligatorio para pedidos ya pagados' })
+      }
+
+      metodoLimpio = p.pago?.metodo ? String(p.pago.metodo).toLowerCase().trim() : ''
+      if (!['efectivo', 'transferencia'].includes(metodoLimpio)) {
+        return res.status(400).json({ error: 'Método de pago inválido' })
+      }
+
+      const cuentasValidas = ['fiscal', 'yair', 'rosario', 'giovanny', 'natanael']
+      if (metodoLimpio === 'transferencia') {
+        const cuentaRaw = p.pago?.cuenta_destino ? String(p.pago.cuenta_destino).toLowerCase().trim() : ''
+        if (!cuentasValidas.includes(cuentaRaw)) {
+          return res.status(400).json({ error: 'Cuenta destino inválida' })
+        }
+        cuentaFinal = cuentaRaw
+      } else {
+        cuentaFinal = null
+      }
+
+      nombreUsuarioLimpio = p.pago?.nombre_usuario ? String(p.pago.nombre_usuario).trim() : ''
+      if (!nombreUsuarioLimpio) {
+        return res.status(400).json({ error: 'Debe seleccionar quién entrega / registra el pago' })
+      }
+
+      if (p.pago?.id_usuario) {
+        idUsuarioPago = Number(p.pago.id_usuario)
+      }
+
+      fechaPagoLimpia = p.pago?.fecha_pago || new Date().toISOString().slice(0, 10)
+    }
+
     await conn.beginTransaction()
+
+    if (yaPagado) {
+      const [folioEntrega] = await conn.query(
+        'SELECT id_entrega FROM entregas WHERE folio = ?',
+        [folioLimpio]
+      )
+      if (folioEntrega.length > 0) {
+        await conn.rollback()
+        return res.status(400).json({ error: 'Ese folio ya existe en entregas' })
+      }
+
+      const [folioRezagado] = await conn.query(
+        'SELECT id_rezagado FROM pedidos_rezagados WHERE folio = ?',
+        [folioLimpio]
+      )
+      if (folioRezagado.length > 0) {
+        await conn.rollback()
+        return res.status(400).json({ error: 'Ese folio ya existe en pedidos rezagados' })
+      }
+    }
 
     const [pedidoResult] = await conn.query(`
       INSERT INTO pedidos (
@@ -904,11 +966,54 @@ app.post('/pedidos-completo', async (req, res) => {
       ])
     }
 
-    await conn.query(`
-      UPDATE pedidos
-      SET total = ?
-      WHERE id_pedido = ?
-    `, [total, id_pedido])
+    if (yaPagado) {
+      await conn.query(`
+        UPDATE pedidos
+        SET total = ?, total_pagado = ?, estado = 'pagado'
+        WHERE id_pedido = ?
+      `, [total, total, id_pedido])
+
+      await conn.query(`
+        INSERT INTO entregas (
+          id_pedido,
+          folio,
+          estado
+        )
+        VALUES (?, ?, 'en_ruta')
+      `, [
+        id_pedido,
+        folioLimpio
+      ])
+
+      await conn.query(`
+        INSERT INTO pagos (
+          id_pedido,
+          tipo_origen,
+          fecha_pago,
+          monto,
+          metodo,
+          cuenta_destino,
+          id_usuario,
+          tipo_usuario,
+          nombre_usuario
+        )
+        VALUES (?, 'pedido', ?, ?, ?, ?, ?, 'vendedor', ?)
+      `, [
+        id_pedido,
+        fechaPagoLimpia,
+        total,
+        metodoLimpio,
+        cuentaFinal,
+        idUsuarioPago,
+        nombreUsuarioLimpio
+      ])
+    } else {
+      await conn.query(`
+        UPDATE pedidos
+        SET total = ?
+        WHERE id_pedido = ?
+      `, [total, id_pedido])
+    }
 
     if (p.tipo_pedido === 'credito') {
       await conn.query(`
@@ -918,17 +1023,16 @@ app.post('/pedidos-completo', async (req, res) => {
       `, [p.dias_credito || 0, id_pedido])
     }
 
-await conn.commit()
+    await conn.commit()
 
-const pedido_url = `${req.protocol}://${req.get('host')}/pedidos/${id_pedido}`
+    const pedido_url = `${req.protocol}://${req.get('host')}/pedidos/${id_pedido}`
 
-res.json({
-  success: true,
-  id_pedido,
-  total,
-  pedido_url
-})
-
+    res.json({
+      success: true,
+      id_pedido,
+      total,
+      pedido_url
+    })
   } catch (err) {
     await conn.rollback()
     res.status(500).json({ error: err.message })
@@ -936,6 +1040,7 @@ res.json({
     conn.release()
   }
 })
+
 
 // =============================
 // 🔥 PEDIDO MANUAL (NUEVO)
