@@ -1,10 +1,25 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import logo from '../assets/TRANSPARENTE.png'
-import Buscador from "../components/Buscador"
+import Buscador from '../components/Buscador'
 import ProductosPedido from '../components/ProductosPedido'
 
 const API = 'https://erp-proyecto-production.up.railway.app'
+
+const QUIENES_ENTREGAN = [
+  'Natanael Rivera',
+  'Alejandro Fernandez',
+  'Giovanni Alvarez',
+  'Yahir Alvarez'
+]
+
+const CUENTAS_DESTINO = [
+  { value: 'fiscal', label: 'Fiscal' },
+  { value: 'yair', label: 'Yair' },
+  { value: 'rosario', label: 'Rosario' },
+  { value: 'giovanny', label: 'Giovanni' },
+  { value: 'natanael', label: 'Natanael' }
+]
 
 const styles = {
   page: { backgroundColor: '#ffffff', minHeight: '100vh', padding: '20px', fontFamily: 'Arial, sans-serif' },
@@ -38,163 +53,220 @@ function Pedidos() {
   const [pedidoUrl, setPedidoUrl] = useState('')
   const navigate = useNavigate()
   const [mensajeLento, setMensajeLento] = useState(false)
-  
-  // ================= CARGAR CATÁLOGOS =================
-  useEffect(() => {
-  const cargarDatos = async () => {
-    try {
-      const [resRutas, resVendedores] = await Promise.all([
-        fetch(`${API}/rutas`),
-        fetch(`${API}/vendedores`)
-      ])
 
-      const rutasData = await resRutas.json()
-      const vendedoresData = await resVendedores.json()
+  // Estados para "Pedido ya pagado"
+  const [yaPagado, setYaPagado] = useState(false)
+  const [folio, setFolio] = useState('')
+  const [metodoPago, setMetodoPago] = useState('')
+  const [cuentaDestino, setCuentaDestino] = useState('')
+  const [quienEntrega, setQuienEntrega] = useState('')
 
-      setRutas(rutasData)
-      setVendedores(vendedoresData)
-
-    } catch (error) {
-      console.error(error)
-      alert('Error cargando datos')
-    }
+  const resetEstadosYaPagado = () => {
+    setYaPagado(false)
+    setFolio('')
+    setMetodoPago('')
+    setCuentaDestino('')
+    setQuienEntrega('')
   }
 
-  cargarDatos()
-}, [])
+  // ================= CARGAR CATÁLOGOS =================
+  useEffect(() => {
+    const cargarDatos = async () => {
+      try {
+        const [resRutas, resVendedores] = await Promise.all([
+          fetch(`${API}/rutas`),
+          fetch(`${API}/vendedores`)
+        ])
+
+        const rutasData = await resRutas.json()
+        const vendedoresData = await resVendedores.json()
+
+        setRutas(rutasData)
+        setVendedores(vendedoresData)
+      } catch (error) {
+        console.error(error)
+        alert('Error cargando datos')
+      }
+    }
+
+    cargarDatos()
+  }, [])
 
   useEffect(() => {
-  const cargarProductosCliente = async () => {
-    if (!cliente) return
+    const cargarProductosCliente = async () => {
+      if (!cliente) return
+
+      try {
+        const res = await fetch(
+          `${API}/clientes/${cliente.id_cliente}/precios`
+        )
+
+        const data = await res.json()
+
+        setCatalogoProductos(data)
+        setProductos([])
+        setTotal(0)
+      } catch (error) {
+        console.error(error)
+        alert('Error cargando productos del cliente')
+      }
+    }
+
+    cargarProductosCliente()
+  }, [cliente])
+
+  const validarDatosYaPagado = () => {
+    if (!yaPagado) return true
+
+    if (!folio.trim()) {
+      alert('Debe ingresar el número de Folio / Nota para un pedido ya pagado')
+      return false
+    }
+
+    if (!metodoPago) {
+      alert('Debe seleccionar el método de pago')
+      return false
+    }
+
+    if (metodoPago === 'transferencia' && !cuentaDestino) {
+      alert('Debe seleccionar la cuenta destino para la transferencia')
+      return false
+    }
+
+    if (!quienEntrega) {
+      alert('Debe seleccionar quién entrega / registra el pago')
+      return false
+    }
+
+    return true
+  }
+
+  //*********** Nueva actualizacion pro jiji ************************//
+  const abrirVistaPrevia = () => {
+    const productosValidos = productos.filter(
+      p => Number(p.cantidad) > 0
+    )
+
+    if (
+      !cliente ||
+      !tipoPedido ||
+      !idRuta ||
+      !idVendedor ||
+      productosValidos.length === 0
+    ) {
+      alert('Complete todos los campos obligatorios')
+      return
+    }
+
+    if (!validarDatosYaPagado()) return
+
+    setModalPreview(true)
+  }
+
+  // ================= GUARDAR PEDIDO =================
+  const guardarPedido = async () => {
+    if (pedidoYaGuardado) {
+      alert(
+        `⚠️ Este pedido ya fue guardado con el folio #${pedidoGuardado}`
+      )
+      return
+    }
+    if (guardandoPedido) return
+
+    setGuardandoPedido(true)
+    setMensajeLento(false)
+
+    const timeout = setTimeout(() => {
+      setMensajeLento(true)
+    }, 15000)
+
+    const productosValidos = productos.filter(
+      p => Number(p.cantidad) > 0
+    )
+
+    if (
+      !cliente ||
+      !tipoPedido ||
+      !idRuta ||
+      !idVendedor ||
+      productosValidos.length === 0
+    ) {
+      clearTimeout(timeout)
+      setGuardandoPedido(false)
+      setMensajeLento(false)
+      alert('Complete todos los campos obligatorios')
+      return
+    }
+
+    if (!validarDatosYaPagado()) {
+      clearTimeout(timeout)
+      setGuardandoPedido(false)
+      setMensajeLento(false)
+      return
+    }
+
+    const fechaHoy = new Date().toISOString().slice(0, 10)
+
+    const nuevoPedido = {
+      id_cliente: cliente.id_cliente,
+      id_vendedor: Number(idVendedor),
+      id_ruta: Number(idRuta),
+      tipo_pedido: tipoPedido,
+      dias_credito: tipoPedido === 'credito' ? diasCredito : 0,
+      productos: productosValidos.map(p => ({
+        id_producto: p.id_producto,
+        cantidad: p.cantidad,
+        precio: p.precio
+      })),
+      ya_pagado: Boolean(yaPagado),
+      folio: yaPagado ? folio.trim() : null,
+      pago: yaPagado
+        ? {
+            metodo: metodoPago,
+            cuenta_destino: metodoPago === 'transferencia' ? cuentaDestino : null,
+            id_usuario: Number(idVendedor),
+            tipo_usuario: 'vendedor',
+            nombre_usuario: quienEntrega,
+            fecha_pago: fechaHoy
+          }
+        : null
+    }
 
     try {
-      const res = await fetch(
-        `${API}/clientes/${cliente.id_cliente}/precios`
-      )
+      const res = await fetch(`${API}/pedidos-completo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nuevoPedido)
+      })
 
       const data = await res.json()
 
-      setCatalogoProductos(data)
-      setProductos([])
-      setTotal(0)
+      if (!res.ok) {
+        throw new Error(data.error || 'Error al guardar')
+      }
 
-    } catch (error) {
-      console.error(error)
-      alert('Error cargando productos del cliente')
+      clearTimeout(timeout)
+
+      setPedidoGuardado(data.id_pedido)
+      setPedidoUrl(data.pedido_url)
+      setPedidoYaGuardado(true)
+      setGuardandoPedido(false)
+      setMensajeLento(false)
+    } catch (err) {
+      clearTimeout(timeout)
+      setGuardandoPedido(false)
+      setMensajeLento(false)
+      alert(`❌ ${err.message}`)
     }
   }
 
-  cargarProductosCliente()
-}, [cliente])
+  const compartirWhatsApp = () => {
+    if (!pedidoUrl) {
+      alert('No existe la URL del pedido.')
+      return
+    }
 
-  
-//*********** Nueva actualizacion pro jiji ************************//
-const abrirVistaPrevia = () => {
-
-  const productosValidos = productos.filter(
-    p => Number(p.cantidad) > 0
-  )
-
-  if (
-    !cliente ||
-    !tipoPedido ||
-    !idRuta ||
-    !idVendedor ||
-    productosValidos.length === 0
-  ) {
-    alert('Complete todos los campos obligatorios')
-    return
-  }
-
-  setModalPreview(true)
-}
-  
-  // ================= GUARDAR PEDIDO =================
-const guardarPedido = async () => {
-
-    if (pedidoYaGuardado) {
-  alert(
-    `⚠️ Este pedido ya fue guardado con el folio #${pedidoGuardado}`
-  )
-
-   
-  return
-}
-    if (guardandoPedido) return
-
-  setGuardandoPedido(true)
-  setMensajeLento(false)
-
-  const timeout = setTimeout(() => {
-  setMensajeLento(true)
-}, 15000)
-  
-  const productosValidos = productos.filter(
-    p => Number(p.cantidad) > 0
-  )
-  
-if (
-  !cliente ||
-  !tipoPedido ||
-  !idRuta ||
-  !idVendedor ||
-  productosValidos.length === 0
-) {
-  clearTimeout(timeout)
-  setGuardandoPedido(false)
-  setMensajeLento(false)
-  alert('Complete todos los campos obligatorios')
-  return
-}
-
-  const nuevoPedido = {
-    id_cliente: cliente.id_cliente,
-    id_vendedor: Number(idVendedor),
-    id_ruta: Number(idRuta),
-    tipo_pedido: tipoPedido,
-    dias_credito: tipoPedido === 'credito' ? diasCredito : 0,
-    productos: productosValidos.map(p => ({
-      id_producto: p.id_producto,
-      cantidad: p.cantidad,
-      precio: p.precio
-    }))
-  }
-
-  try {
-    const res = await fetch(`${API}/pedidos-completo`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(nuevoPedido)
-    })
-
-    if (!res.ok) throw new Error('Error al guardar')
-
-    const data = await res.json()
-
-    clearTimeout(timeout)
-    
-    setPedidoGuardado(data.id_pedido)
-    setPedidoUrl(data.pedido_url)
-    setPedidoYaGuardado(true)
-    setGuardandoPedido(false)
-    setMensajeLento(false)
-
-  } catch (err) {
-   clearTimeout(timeout)
-   setGuardandoPedido(false)
-   setMensajeLento(false)
-   alert(`❌ ${err.message}`)
-  }
-  
-}
-  
-const compartirWhatsApp = () => {
-  if (!pedidoUrl) {
-    alert('No existe la URL del pedido.')
-    return
-  }
-
-  const mensaje = `
+    const mensaje = `
 Hola, ¿qué tal?
 
 Le compartimos la información de su pedido.
@@ -209,66 +281,68 @@ Por favor, confirme que los datos sean correctos.
 Grupo Tekc agradece su preferencia.
 `
 
-  const url = `https://wa.me/?text=${encodeURIComponent(mensaje)}`
-  window.location.assign(url)
-}
-  
+    const url = `https://wa.me/?text=${encodeURIComponent(mensaje)}`
+    window.location.assign(url)
+  }
+
   return (
     <div style={styles.page}>
       <div style={styles.header}>
-    <button
-  style={styles.backButton}
-  onClick={() => {
-    if (cliente) {
-      setCliente(null)
-      setProductos([])
-      setCatalogoProductos([])
-      setTipoPedido('')
-      setDiasCredito(0)
-      setTotal(0)
-      setIdRuta('')
-      setIdVendedor('')
-      setModalPreview(false)
-      setPedidoYaGuardado(false)
-      setPedidoGuardado(null)
-      setPedidoUrl('')
-      setGuardandoPedido(false)
-      setMensajeLento(false)
-    } else {
-      navigate('/')
-    }
-  }}
->
-  {cliente ? '⬅ Volver a clientes' : '⬅ Volver al menú'}
-</button>
-        
+        <button
+          style={styles.backButton}
+          onClick={() => {
+            if (cliente) {
+              setCliente(null)
+              setProductos([])
+              setCatalogoProductos([])
+              setTipoPedido('')
+              setDiasCredito(0)
+              setTotal(0)
+              setIdRuta('')
+              setIdVendedor('')
+              resetEstadosYaPagado()
+              setModalPreview(false)
+              setPedidoYaGuardado(false)
+              setPedidoGuardado(null)
+              setPedidoUrl('')
+              setGuardandoPedido(false)
+              setMensajeLento(false)
+            } else {
+              navigate('/')
+            }
+          }}
+        >
+          {cliente ? '⬅ Volver a clientes' : '⬅ Volver al menú'}
+        </button>
+
         <img src={logo} alt="Logo" style={styles.logo} />
       </div>
 
       <h2 style={styles.title}>NUEVO PEDIDO</h2>
 
       {!cliente ? (
-      <Buscador
-      onSelectCliente={(c) => {
-      setCliente(c)
-      setIdRuta(c.id_ruta || '')
-      }}
-      />
+        <Buscador
+          onSelectCliente={(c) => {
+            setCliente(c)
+            setIdRuta(c.id_ruta || '')
+            resetEstadosYaPagado()
+          }}
+        />
       ) : (
         <>
-         <div style={styles.clienteTexto}>
-         <p style={{ margin: 0 }}>
-         <strong>Cliente:</strong> {cliente.nombre}
-         </p>
+          <div style={styles.clienteTexto}>
+            <p style={{ margin: 0 }}>
+              <strong>Cliente:</strong> {cliente.nombre}
+            </p>
 
-         <p style={{ margin: '4px 0 0 0' }}>
-         <strong>Tienda:</strong> {cliente.nombre_tienda || cliente.tienda || ''}
-         </p>
+            <p style={{ margin: '4px 0 0 0' }}>
+              <strong>Tienda:</strong> {cliente.nombre_tienda || cliente.tienda || ''}
+            </p>
 
-          <p style={{ margin: '4px 0 0 0' }}>
-          <strong>Ruta:</strong>{' '}
-          {rutas.find(r => r.id_ruta === Number(idRuta))?.nombre || ''}
-          </p>
+            <p style={{ margin: '4px 0 0 0' }}>
+              <strong>Ruta:</strong>{' '}
+              {rutas.find(r => r.id_ruta === Number(idRuta))?.nombre || ''}
+            </p>
           </div>
 
           {/* VENDEDOR */}
@@ -315,292 +389,421 @@ Grupo Tekc agradece su preferencia.
             </div>
           )}
 
+          {/* PEDIDO YA PAGADO */}
+          <div style={styles.section}>
+            <label
+              style={{
+                ...styles.label,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                cursor: 'pointer',
+                fontWeight: 'bold',
+                color: '#071849'
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={yaPagado}
+                onChange={e => {
+                  const checked = e.target.checked
+                  setYaPagado(checked)
+                  if (!checked) {
+                    setFolio('')
+                    setMetodoPago('')
+                    setCuentaDestino('')
+                    setQuienEntrega('')
+                  }
+                }}
+              />
+              Pedido ya pagado
+            </label>
+          </div>
+
+          {yaPagado && (
+            <div
+              style={{
+                padding: '12px',
+                border: '1px solid #8B1E1E',
+                borderRadius: '8px',
+                marginBottom: '15px',
+                backgroundColor: '#fffafa'
+              }}
+            >
+              <div style={styles.section}>
+                <label style={styles.label}>Folio / Nota *</label>
+                <input
+                  type="text"
+                  style={styles.field}
+                  placeholder="Ej. 6700"
+                  value={folio}
+                  onChange={e => setFolio(e.target.value)}
+                />
+              </div>
+
+              <div style={styles.section}>
+                <label style={styles.label}>Método de pago *</label>
+                <select
+                  style={styles.field}
+                  value={metodoPago}
+                  onChange={e => {
+                    const val = e.target.value
+                    setMetodoPago(val)
+                    if (val !== 'transferencia') {
+                      setCuentaDestino('')
+                    }
+                  }}
+                >
+                  <option value="">Seleccione método</option>
+                  <option value="efectivo">Efectivo</option>
+                  <option value="transferencia">Transferencia</option>
+                </select>
+              </div>
+
+              {metodoPago === 'transferencia' && (
+                <div style={styles.section}>
+                  <label style={styles.label}>Cuenta destino *</label>
+                  <select
+                    style={styles.field}
+                    value={cuentaDestino}
+                    onChange={e => setCuentaDestino(e.target.value)}
+                  >
+                    <option value="">Seleccione cuenta</option>
+                    {CUENTAS_DESTINO.map(c => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div style={styles.section}>
+                <label style={styles.label}>-- Selecciona quién entrega -- *</label>
+                <select
+                  style={styles.field}
+                  value={quienEntrega}
+                  onChange={e => setQuienEntrega(e.target.value)}
+                >
+                  <option value="">-- Selecciona quién entrega --</option>
+                  {QUIENES_ENTREGAN.map(persona => (
+                    <option key={persona} value={persona}>
+                      {persona}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
           {/* PRODUCTOS */}
-        <ProductosPedido
-        productosCatalogo={catalogoProductos}
-         onTotalChange={setTotal}
-         onProductosChange={setProductos}
-         />
+          <ProductosPedido
+            productosCatalogo={catalogoProductos}
+            onTotalChange={setTotal}
+            onProductosChange={setProductos}
+          />
 
           <h3 style={styles.total}>Total: ${total}</h3>
 
-        <button
-        style={styles.guardar}
-        onClick={abrirVistaPrevia}
-        >
-        Procesar Pedido
-        </button>
+          <button
+            style={styles.guardar}
+            onClick={abrirVistaPrevia}
+          >
+            Procesar Pedido
+          </button>
 
           {modalPreview && (
-  <div
-    style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(0,0,0,0.5)',
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      zIndex: 9999
-    }}
-  >
-    <div
-      style={{
-        background: '#fff',
-        padding: 20,
-        borderRadius: 10,
-        width: 500,
-        maxHeight: '80vh',
-        overflowY: 'auto'
-      }}
-    >
-      <img
-        src={logo}
-        alt=""
-        style={{ width: 120 }}
-      />
+            <div
+              style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(0,0,0,0.5)',
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                zIndex: 9999
+              }}
+            >
+              <div
+                style={{
+                  background: '#fff',
+                  padding: 20,
+                  borderRadius: 10,
+                  width: 500,
+                  maxHeight: '80vh',
+                  overflowY: 'auto'
+                }}
+              >
+                <img
+                  src={logo}
+                  alt=""
+                  style={{ width: 120 }}
+                />
 
-      <h3 style={{ textAlign: 'center' }}>
-      CONFIRMACIÓN DE PEDIDO
-      </h3>
+                <h3 style={{ textAlign: 'center' }}>
+                  CONFIRMACIÓN DE PEDIDO
+                </h3>
 
-      <p>
-        <strong>Cliente:</strong> {cliente.nombre}
-      </p>
+                <p>
+                  <strong>Cliente:</strong> {cliente.nombre}
+                </p>
 
-      <p>
-      <strong>Vendedor:</strong>{' '}
-      {vendedores.find(
-      v => v.id_vendedor === Number(idVendedor)
-      )?.nombre}
-      </p>
+                <p>
+                  <strong>Vendedor:</strong>{' '}
+                  {vendedores.find(
+                    v => v.id_vendedor === Number(idVendedor)
+                  )?.nombre}
+                </p>
 
-      <p>
-      <strong>Fecha:</strong>{' '}
-      {new Date().toLocaleDateString('es-MX')}
-      </p>
-      
-      <p>
-        <strong>Tipo:</strong> {tipoPedido}
-      </p>
+                <p>
+                  <strong>Fecha:</strong>{' '}
+                  {new Date().toLocaleDateString('es-MX')}
+                </p>
 
-      <p>
-        <strong>Total:</strong> ${total}
-      </p>
+                <p>
+                  <strong>Tipo:</strong> {tipoPedido}
+                </p>
 
-      <hr />
+                {yaPagado && (
+                  <div
+                    style={{
+                      background: '#e6f4ea',
+                      border: '1px solid #28a745',
+                      color: '#155724',
+                      padding: '10px',
+                      borderRadius: '6px',
+                      marginBottom: '10px'
+                    }}
+                  >
+                    <strong>✅ ESTATUS: YA PAGADO</strong>
+                    <p style={{ margin: '4px 0 0 0' }}>
+                      <strong>Folio / Nota:</strong> {folio.trim()}
+                    </p>
+                    <p style={{ margin: '4px 0 0 0' }}>
+                      <strong>Método de pago:</strong> {metodoPago}
+                      {metodoPago === 'transferencia' && cuentaDestino ? ` (${cuentaDestino})` : ''}
+                    </p>
+                    <p style={{ margin: '4px 0 0 0' }}>
+                      <strong>Quién entrega / registra:</strong> {quienEntrega}
+                    </p>
+                  </div>
+                )}
 
-   <table
-  style={{
-    width: '100%',
-    borderCollapse: 'collapse',
-    marginTop: 10
-  }}
->
-  <thead>
-    <tr>
-      <th style={{ border: '1px solid #ddd', padding: 8 }}>
-        Producto
-      </th>
-      <th style={{ border: '1px solid #ddd', padding: 8 }}>
-        Cantidad
-      </th>
-      <th style={{ border: '1px solid #ddd', padding: 8 }}>
-        Precio
-      </th>
-      <th style={{ border: '1px solid #ddd', padding: 8 }}>
-        Importe
-      </th>
-    </tr>
-  </thead>
+                <p>
+                  <strong>Total:</strong> ${total}
+                </p>
 
-  <tbody>
-    {productos
-      .filter(p => Number(p.cantidad) > 0)
-      .map(p => (
-        <tr key={p.id_producto}>
-          <td style={{ border: '1px solid #ddd', padding: 8 }}>
-            {p.nombre}
-          </td>
+                <hr />
 
-          <td
-            style={{
-              border: '1px solid #ddd',
-              padding: 8,
-              textAlign: 'center'
-            }}
-          >
-            {p.cantidad}
-          </td>
+                <table
+                  style={{
+                    width: '100%',
+                    borderCollapse: 'collapse',
+                    marginTop: 10
+                  }}
+                >
+                  <thead>
+                    <tr>
+                      <th style={{ border: '1px solid #ddd', padding: 8 }}>
+                        Producto
+                      </th>
+                      <th style={{ border: '1px solid #ddd', padding: 8 }}>
+                        Cantidad
+                      </th>
+                      <th style={{ border: '1px solid #ddd', padding: 8 }}>
+                        Precio
+                      </th>
+                      <th style={{ border: '1px solid #ddd', padding: 8 }}>
+                        Importe
+                      </th>
+                    </tr>
+                  </thead>
 
-          <td
-            style={{
-              border: '1px solid #ddd',
-              padding: 8,
-              textAlign: 'right'
-            }}
-          >
-            ${Number(p.precio).toFixed(2)}
-          </td>
+                  <tbody>
+                    {productos
+                      .filter(p => Number(p.cantidad) > 0)
+                      .map(p => (
+                        <tr key={p.id_producto}>
+                          <td style={{ border: '1px solid #ddd', padding: 8 }}>
+                            {p.nombre}
+                          </td>
 
-          <td
-            style={{
-              border: '1px solid #ddd',
-              padding: 8,
-              textAlign: 'right'
-            }}
-          >
-            $
-            {(
-              Number(p.cantidad) *
-              Number(p.precio)
-            ).toFixed(2)}
-          </td>
-        </tr>
-      ))}
-  </tbody>
-</table>       
+                          <td
+                            style={{
+                              border: '1px solid #ddd',
+                              padding: 8,
+                              textAlign: 'center'
+                            }}
+                          >
+                            {p.cantidad}
+                          </td>
 
-      <h3
-       style={{
-       textAlign: 'right',
-       marginTop: 15,
-       color: '#071849'
-      }}
-     >
-      Total: ${Number(total).toFixed(2)}
-      </h3>
-      
-      {guardandoPedido && (
-      <div
-      style={{
-      marginTop: 15,
-      marginBottom: 15,
-      color: '#8B1E1E',
-      fontWeight: 'bold',
-      textAlign: 'center'
-      }}
-     >
-      ⏳ Guardando pedido...
-      <br />
-      No cierres esta ventana.
-      </div>
-     )}
+                          <td
+                            style={{
+                              border: '1px solid #ddd',
+                              padding: 8,
+                              textAlign: 'right'
+                            }}
+                          >
+                            ${Number(p.precio).toFixed(2)}
+                          </td>
 
-      {mensajeLento && (
-  <div
-    style={{
-      marginTop: 12,
-      padding: 10,
-      background: '#FFF3CD',
-      color: '#856404',
-      borderRadius: 6
-    }}
-  >
-    ⚠️ El proceso está tardando más de lo esperado.
-    <br />
-    Verifique su conexión a Internet.
-    <br />
-    Si el problema continúa, vuelva a intentarlo en unos momentos.
-  </div>
-)}
-      
-    {pedidoYaGuardado ? (
-  <div
-    style={{
-      background: '#D4EDDA',
-      color: '#155724',
-      padding: 15,
-      borderRadius: 6,
-      marginTop: 15,
-      textAlign: 'center'
-    }}
-  >
-    <h3>✅ PEDIDO GUARDADO</h3>
+                          <td
+                            style={{
+                              border: '1px solid #ddd',
+                              padding: 8,
+                              textAlign: 'right'
+                            }}
+                          >
+                            $
+                            {(
+                              Number(p.cantidad) *
+                              Number(p.precio)
+                            ).toFixed(2)}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
 
-    <p>
-      Pedido #{pedidoGuardado} ha sido guardado correctamente.
-    </p>
-  </div>
-) : (
-  <div
-    style={{
-      background: '#FFF3CD',
-      color: '#856404',
-      padding: 10,
-      borderRadius: 6,
-      marginTop: 15
-    }}
-  >
-    ⚠️ Verifique que su pedido sea correcto antes de guardarlo.
-  </div>
-)}
-        
-      
-     <div
-    style={{
-    marginTop: 20,
-    display: 'flex',
-    justifyContent: 'flex-end',
-    gap: 10
-      }}
-     >
+                <h3
+                  style={{
+                    textAlign: 'right',
+                    marginTop: 15,
+                    color: '#071849'
+                  }}
+                >
+                  Total: ${Number(total).toFixed(2)}
+                </h3>
 
-    {pedidoYaGuardado && (
-  <button
-    onClick={compartirWhatsApp}
-    style={{
-      padding: '10px 16px',
-      background: '#25D366',
-      color: '#fff',
-      border: 'none',
-      borderRadius: 6,
-      cursor: 'pointer'
-    }}
-  >
-    📲 Compartir WhatsApp
-  </button>
-)}
+                {guardandoPedido && (
+                  <div
+                    style={{
+                      marginTop: 15,
+                      marginBottom: 15,
+                      color: '#8B1E1E',
+                      fontWeight: 'bold',
+                      textAlign: 'center'
+                    }}
+                  >
+                    ⏳ Guardando pedido...
+                    <br />
+                    No cierres esta ventana.
+                  </div>
+                )}
 
-     <button
-     disabled={guardandoPedido}
-     onClick={() => setModalPreview(false)}
-     style={{
-     padding: '10px 16px',
-     background: pedidoYaGuardado ? '#28A745' : '#6c757d',
-     color: '#fff',
-     border: 'none',
-     borderRadius: 6,
-     cursor: 'pointer'
-    }}
-    >
-    {pedidoYaGuardado ? 'Aceptar' : 'Cerrar'}
-    </button>
+                {mensajeLento && (
+                  <div
+                    style={{
+                      marginTop: 12,
+                      padding: 10,
+                      background: '#FFF3CD',
+                      color: '#856404',
+                      borderRadius: 6
+                    }}
+                  >
+                    ⚠️ El proceso está tardando más de lo esperado.
+                    <br />
+                    Verifique su conexión a Internet.
+                    <br />
+                    Si el problema continúa, vuelva a intentarlo en unos momentos.
+                  </div>
+                )}
 
-   {!pedidoYaGuardado && (
-  <button
-    disabled={guardandoPedido}
-    onClick={guardarPedido}
-    style={{
-      padding: '10px 16px',
-      background: '#8B1E1E',
-      color: '#fff',
-      border: 'none',
-      borderRadius: 6,
-      cursor: 'pointer'
-    }}
-  >
-    {guardandoPedido
-      ? 'Guardando pedido...'
-      : 'Guardar Pedido'}
-  </button>
-)}
-       
-       </div>
-      </div>
-    </div>
-        )}
+                {pedidoYaGuardado ? (
+                  <div
+                    style={{
+                      background: '#D4EDDA',
+                      color: '#155724',
+                      padding: 15,
+                      borderRadius: 6,
+                      marginTop: 15,
+                      textAlign: 'center'
+                    }}
+                  >
+                    <h3>✅ PEDIDO GUARDADO</h3>
+
+                    <p>
+                      Pedido #{pedidoGuardado} ha sido guardado correctamente.
+                    </p>
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      background: '#FFF3CD',
+                      color: '#856404',
+                      padding: 10,
+                      borderRadius: 6,
+                      marginTop: 15
+                    }}
+                  >
+                    ⚠️ Verifique que su pedido sea correcto antes de guardarlo.
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    marginTop: 20,
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    gap: 10
+                  }}
+                >
+                  {pedidoYaGuardado && (
+                    <button
+                      onClick={compartirWhatsApp}
+                      style={{
+                        padding: '10px 16px',
+                        background: '#25D366',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: 6,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      📲 Compartir WhatsApp
+                    </button>
+                  )}
+
+                  <button
+                    disabled={guardandoPedido}
+                    onClick={() => setModalPreview(false)}
+                    style={{
+                      padding: '10px 16px',
+                      background: pedidoYaGuardado ? '#28A745' : '#6c757d',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: 6,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {pedidoYaGuardado ? 'Aceptar' : 'Cerrar'}
+                  </button>
+
+                  {!pedidoYaGuardado && (
+                    <button
+                      disabled={guardandoPedido}
+                      onClick={guardarPedido}
+                      style={{
+                        padding: '10px 16px',
+                        background: '#8B1E1E',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: 6,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {guardandoPedido
+                        ? 'Guardando pedido...'
+                        : 'Guardar Pedido'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </>
-        )}
+      )}
     </div>
   )
 }
