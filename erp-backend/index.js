@@ -924,6 +924,10 @@ app.post('/pedidos-completo', async (req, res) => {
       }
     }
 
+    const tipoPedidoBD = yaPagado
+      ? 'contado'
+      : (p.tipo_pedido === 'credito' ? 'credito' : 'contado')
+
     const [pedidoResult] = await conn.query(`
       INSERT INTO pedidos (
         id_cliente,
@@ -940,7 +944,7 @@ app.post('/pedidos-completo', async (req, res) => {
       p.id_cliente,
       p.id_vendedor,
       p.id_ruta,
-      p.tipo_pedido,
+      tipoPedidoBD,
       p.dias_credito || 0
     ])
 
@@ -1040,7 +1044,6 @@ app.post('/pedidos-completo', async (req, res) => {
     conn.release()
   }
 })
-
 
 // =============================
 // 🔥 PEDIDO MANUAL (NUEVO)
