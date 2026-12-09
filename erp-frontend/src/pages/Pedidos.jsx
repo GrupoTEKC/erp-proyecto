@@ -361,9 +361,8 @@ Grupo Tekc agradece su preferencia.
             </select>
           </div>
 
-        
           <div style={styles.section}>
-            <label style={styles.label}></label><strong>Indica el tipo de pedido</strong></label>
+            <label style={styles.label}><strong>Indica el tipo de pedido</strong></label>
             <select
               style={styles.field}
               value={tipoPedido}
@@ -476,7 +475,6 @@ Grupo Tekc agradece su preferencia.
             </div>
           )}
 
-      
           <ProductosPedido
             productosCatalogo={catalogoProductos}
             onTotalChange={setTotal}
