@@ -371,7 +371,6 @@ Grupo Tekc agradece su preferencia.
               onChange={e => setTipoPedido(e.target.value)}
             >
               <option value="">Seleccione</option>
-              <option value="contado">Contado</option>
               <option value="credito">Crédito</option>
             </select>
           </div>
