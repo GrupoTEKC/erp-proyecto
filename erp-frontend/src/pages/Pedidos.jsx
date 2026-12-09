@@ -141,7 +141,7 @@ function Pedidos() {
     return true
   }
 
-  //*********** Nueva actualizacion pro jiji ************************//
+ 
   const abrirVistaPrevia = () => {
     const productosValidos = productos.filter(
       p => Number(p.cantidad) > 0
@@ -318,7 +318,7 @@ Grupo Tekc agradece su preferencia.
         <img src={logo} alt="Logo" style={styles.logo} />
       </div>
 
-      <h2 style={styles.title}>NUEVO PEDIDO</h2>
+      <h2 style={styles.title}>CREA UN NUEVO PEDIDO</h2>
 
       {!cliente ? (
         <Buscador
@@ -347,7 +347,7 @@ Grupo Tekc agradece su preferencia.
 
           {/* VENDEDOR */}
           <div style={styles.section}>
-            <label style={styles.label}>Vendedor</label>
+            <label style={styles.label}>Seleccionar vendedor encargado de este pedido.</label>
             <select
               style={styles.field}
               value={idVendedor}
@@ -364,7 +364,7 @@ Grupo Tekc agradece su preferencia.
 
           {/* TIPO */}
           <div style={styles.section}>
-            <label style={styles.label}>Tipo de pedido</label>
+            <label style={styles.label}>Si el pedido es a crédito, selecciónalo aquí.</label>
             <select
               style={styles.field}
               value={tipoPedido}
@@ -386,7 +386,7 @@ Grupo Tekc agradece su preferencia.
           {/* CRÉDITO */}
           {tipoPedido === 'credito' && (
             <div style={styles.section}>
-              <label style={styles.label}>Días de crédito</label>
+              <label style={styles.label}>Especifique los días de crédito otorgados.</label>
               <input
                 type="number"
                 style={styles.field}
@@ -396,7 +396,6 @@ Grupo Tekc agradece su preferencia.
             </div>
           )}
 
-          {/* PEDIDO YA PAGADO */}
           <div style={styles.section}>
             <label
               style={{
@@ -430,7 +429,7 @@ Grupo Tekc agradece su preferencia.
                   }
                 }}
               />
-              Pedido ya pagado
+              SELECCIONE SI ESTE PEDIDO YA HA SIDO PAGADO
             </label>
           </div>
 
@@ -445,18 +444,18 @@ Grupo Tekc agradece su preferencia.
               }}
             >
               <div style={styles.section}>
-                <label style={styles.label}>Folio / Nota *</label>
+                <label style={styles.label}>Ingrese el número de folio</label>
                 <input
                   type="text"
                   style={styles.field}
-                  placeholder="Ej. 6700"
+                  placeholder="Ej. 7755"
                   value={folio}
                   onChange={e => setFolio(e.target.value)}
                 />
               </div>
 
               <div style={styles.section}>
-                <label style={styles.label}>Método de pago *</label>
+                <label style={styles.label}>Seleccione el método de pago *</label>
                 <select
                   style={styles.field}
                   value={metodoPago}
@@ -468,7 +467,7 @@ Grupo Tekc agradece su preferencia.
                     }
                   }}
                 >
-                  <option value="">Seleccione método</option>
+                  <option value="">Seleccione aqui</option>
                   <option value="efectivo">Efectivo</option>
                   <option value="transferencia">Transferencia</option>
                 </select>
@@ -493,13 +492,13 @@ Grupo Tekc agradece su preferencia.
               )}
 
               <div style={styles.section}>
-                <label style={styles.label}>-- Selecciona quién entrega -- *</label>
+                <label style={styles.label}>-- Selecciona quién recibio el pago -- *</label>
                 <select
                   style={styles.field}
                   value={quienEntrega}
                   onChange={e => setQuienEntrega(e.target.value)}
                 >
-                  <option value="">-- Selecciona quién entrega --</option>
+                  <option value="">-- Seleccionar aqui --</option>
                   {QUIENES_ENTREGAN.map(persona => (
                     <option key={persona} value={persona}>
                       {persona}
@@ -604,7 +603,7 @@ Grupo Tekc agradece su preferencia.
                 )}
 
                 <p>
-                  <strong>Total:</strong> ${total}
+                  <strong>TOTAL:</strong> ${total}
                 </p>
 
                 <hr />
