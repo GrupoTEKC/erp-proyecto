@@ -368,10 +368,18 @@ Grupo Tekc agradece su preferencia.
             <select
               style={styles.field}
               value={tipoPedido}
-              onChange={e => setTipoPedido(e.target.value)}
+              onChange={e => {
+                const val = e.target.value
+                setTipoPedido(val)
+                if (val === 'credito') {
+                  resetEstadosYaPagado()
+                }
+              }}
             >
               <option value="">Seleccione</option>
-              <option value="credito">Crédito</option>
+              <option value="credito" disabled={yaPagado}>
+                Crédito
+              </option>
             </select>
           </div>
 
@@ -396,18 +404,25 @@ Grupo Tekc agradece su preferencia.
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                cursor: 'pointer',
+                cursor: tipoPedido === 'credito' ? 'not-allowed' : 'pointer',
                 fontWeight: 'bold',
-                color: '#071849'
+                color: tipoPedido === 'credito' ? '#999' : '#071849',
+                opacity: tipoPedido === 'credito' ? 0.6 : 1
               }}
             >
               <input
                 type="checkbox"
                 checked={yaPagado}
+                disabled={tipoPedido === 'credito'}
                 onChange={e => {
                   const checked = e.target.checked
                   setYaPagado(checked)
-                  if (!checked) {
+                  if (checked) {
+                    if (tipoPedido === 'credito') {
+                      setTipoPedido('')
+                      setDiasCredito(0)
+                    }
+                  } else {
                     setFolio('')
                     setMetodoPago('')
                     setCuentaDestino('')
