@@ -141,7 +141,6 @@ function Pedidos() {
     return true
   }
 
- 
   const abrirVistaPrevia = () => {
     const productosValidos = productos.filter(
       p => Number(p.cantidad) > 0
@@ -347,7 +346,7 @@ Grupo Tekc agradece su preferencia.
 
           {/* VENDEDOR */}
           <div style={styles.section}>
-            <label style={styles.label}>Seleccionar vendedor encargado de este pedido.</label>
+            <label style={styles.label}>Vendedor encargado de este pedido.</label>
             <select
               style={styles.field}
               value={idVendedor}
@@ -362,9 +361,9 @@ Grupo Tekc agradece su preferencia.
             </select>
           </div>
 
-          {/* TIPO */}
+          {/* TIPO DE PEDIDO EN UN MISMO SELECT */}
           <div style={styles.section}>
-            <label style={styles.label}>Si el pedido es a crédito, selecciónalo aquí.</label>
+            <label style={styles.label}>Tipo de pedido</label>
             <select
               style={styles.field}
               value={tipoPedido}
@@ -373,13 +372,18 @@ Grupo Tekc agradece su preferencia.
                 setTipoPedido(val)
                 if (val === 'credito') {
                   resetEstadosYaPagado()
+                } else if (val === 'ya_pagado') {
+                  setDiasCredito(0)
+                  setYaPagado(true)
+                } else {
+                  setDiasCredito(0)
+                  resetEstadosYaPagado()
                 }
               }}
             >
               <option value="">Seleccione</option>
-              <option value="credito" disabled={yaPagado}>
-                Crédito
-              </option>
+              <option value="credito">CREDITO</option>
+              <option value="ya_pagado">YA PAGADO</option>
             </select>
           </div>
 
@@ -396,43 +400,7 @@ Grupo Tekc agradece su preferencia.
             </div>
           )}
 
-          <div style={styles.section}>
-            <label
-              style={{
-                ...styles.label,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                cursor: tipoPedido === 'credito' ? 'not-allowed' : 'pointer',
-                fontWeight: 'bold',
-                color: tipoPedido === 'credito' ? '#999' : '#071849',
-                opacity: tipoPedido === 'credito' ? 0.6 : 1
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={yaPagado}
-                disabled={tipoPedido === 'credito'}
-                onChange={e => {
-                  const checked = e.target.checked
-                  setYaPagado(checked)
-                  if (checked) {
-                    if (tipoPedido === 'credito') {
-                      setTipoPedido('')
-                      setDiasCredito(0)
-                    }
-                  } else {
-                    setFolio('')
-                    setMetodoPago('')
-                    setCuentaDestino('')
-                    setQuienEntrega('')
-                  }
-                }}
-              />
-              SELECCIONE SI ESTE PEDIDO YA HA SIDO PAGADO
-            </label>
-          </div>
-
+          {/* FORMULARIO YA PAGADO */}
           {yaPagado && (
             <div
               style={{
