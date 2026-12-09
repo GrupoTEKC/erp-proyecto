@@ -346,7 +346,7 @@ Grupo Tekc agradece su preferencia.
 
           {/* VENDEDOR */}
           <div style={styles.section}>
-            <label style={styles.label}>Vendedor encargado de este pedido.</label>
+            <label style={styles.label}><strong>Encargado de este pedido</strong></label>
             <select
               style={styles.field}
               value={idVendedor}
@@ -361,9 +361,9 @@ Grupo Tekc agradece su preferencia.
             </select>
           </div>
 
-          {/* TIPO DE PEDIDO EN UN MISMO SELECT */}
+        
           <div style={styles.section}>
-            <label style={styles.label}>Tipo de pedido</label>
+            <label style={styles.label}></label><strong>Indica el tipo de pedido</strong></label>
             <select
               style={styles.field}
               value={tipoPedido}
@@ -382,8 +382,8 @@ Grupo Tekc agradece su preferencia.
               }}
             >
               <option value="">Seleccione</option>
-              <option value="credito">CREDITO</option>
-              <option value="ya_pagado">YA PAGADO</option>
+              <option value="credito">PEDIDO A CREDITO</option>
+              <option value="ya_pagado">PEDIDO LIQUIDADO</option>
             </select>
           </div>
 
@@ -400,7 +400,6 @@ Grupo Tekc agradece su preferencia.
             </div>
           )}
 
-          {/* FORMULARIO YA PAGADO */}
           {yaPagado && (
             <div
               style={{
@@ -423,7 +422,7 @@ Grupo Tekc agradece su preferencia.
               </div>
 
               <div style={styles.section}>
-                <label style={styles.label}>Seleccione el método de pago *</label>
+                <label style={styles.label}>Método de pago *</label>
                 <select
                   style={styles.field}
                   value={metodoPago}
@@ -477,7 +476,7 @@ Grupo Tekc agradece su preferencia.
             </div>
           )}
 
-          {/* PRODUCTOS */}
+      
           <ProductosPedido
             productosCatalogo={catalogoProductos}
             onTotalChange={setTotal}
