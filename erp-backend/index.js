@@ -980,10 +980,11 @@ app.post('/pedidos-completo', async (req, res) => {
       await conn.query(`
         INSERT INTO entregas (
           id_pedido,
+          fecha_salida,
           folio,
           estado
         )
-        VALUES (?, ?, 'en_ruta')
+        VALUES (?, NULL, ?, NULL)
       `, [
         id_pedido,
         folioLimpio
@@ -1044,6 +1045,7 @@ app.post('/pedidos-completo', async (req, res) => {
     conn.release()
   }
 })
+
 
 // =============================
 // 🔥 PEDIDO MANUAL (NUEVO)
