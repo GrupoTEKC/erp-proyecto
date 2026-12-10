@@ -1366,6 +1366,7 @@ app.get('/pedidos/cliente/:id_cliente', async (req, res) => {
   }
 })
 
+
 // ==========================================
 // 🔥 PROCESAR SALIDA DE ALMACÉN / EN CURSO
 // ==========================================
@@ -1388,7 +1389,7 @@ app.post('/pedidos/:id/en-curso', async (req, res) => {
 
     // 1. Obtener la información actual del pedido
     const [[pedidoInfo]] = await conn.query(
-      'SELECT id_cliente, total FROM pedidos WHERE id_pedido = ?',
+      'SELECT id_cliente, total, pedido_ya_pagado FROM pedidos WHERE id_pedido = ?',
       [id]
     )
 
@@ -1460,6 +1461,112 @@ app.post('/pedidos/:id/en-curso', async (req, res) => {
         success: true,
         id_entrega,
         message: 'Venta en bodega procesada y liquidada correctamente'
+      })
+    }
+
+    // ==========================================
+    // CASO C: PEDIDO YA PAGADO (pedido_ya_pagado === 1)
+    // ==========================================
+    if (Number(pedidoInfo.pedido_ya_pagado) === 1) {
+      const [programacion] = await conn.query(`
+        SELECT 
+          id_programacion,
+          id_chofer,
+          id_unidad
+        FROM programaciones_pedido
+        WHERE id_pedido = ?
+        AND activo = 1
+        LIMIT 1 
+      `, [id])
+
+      let idChoferFinal = id_chofer || null
+      let idUnidadFinal = id_unidad || null
+
+      if (programacion.length) {
+        idChoferFinal = id_chofer || programacion[0].id_chofer || null
+        idUnidadFinal = id_unidad || programacion[0].id_unidad || null
+      }
+
+      if (!idChoferFinal || !idUnidadFinal) {
+        throw new Error('Debe seleccionar chofer y unidad')
+      }
+
+      if (otro_chofer) {
+        if (!nombre_chofer || !apellido_paterno || !apellido_materno) {
+          throw new Error('Datos de chofer incompletos')
+        }
+        const [nuevoChofer] = await conn.query(`
+          INSERT INTO choferes (nombre, apellido1, apellido2, activo)
+          VALUES (?, ?, ?, 1)
+        `, [
+          nombre_chofer,
+          apellido_paterno,
+          apellido_materno
+        ])
+        idChoferFinal = nuevoChofer.insertId
+      }
+
+      const [entregasExistentes] = await conn.query(`
+        SELECT id_entrega, folio
+        FROM entregas
+        WHERE id_pedido = ?
+        ORDER BY id_entrega DESC
+        LIMIT 1
+      `, [id])
+
+      if (!entregasExistentes.length) {
+        throw new Error('No se encontró el registro previo en entregas para el pedido ya pagado')
+      }
+
+      const id_entrega = entregasExistentes[0].id_entrega
+
+      await conn.query(`
+        UPDATE entregas
+        SET
+          id_chofer = ?,
+          id_unidad = ?,
+          fecha_salida = NOW(),
+          comentario = ?,
+          estado = 'en_ruta'
+        WHERE id_entrega = ?
+      `, [idChoferFinal, idUnidadFinal, comentario || null, id_entrega])
+
+      for (const item of productos) {
+        if (
+          Number(item.cantidad_entregada) !== Number(item.cantidad_planeada) &&
+          !comentario
+        ) {
+          throw new Error('Comentario obligatorio por diferencia de cantidades')
+        }
+
+        await conn.query(`
+          INSERT INTO entrega_detalle (
+            id_entrega,
+            id_producto,
+            cantidad_pedida,
+            cantidad_entregada,
+            cantidad_final
+          )
+          VALUES (?, ?, ?, ?, NULL)
+        `, [
+          id_entrega,
+          item.id_producto,
+          item.cantidad_planeada,
+          item.cantidad_entregada
+        ])
+      }
+
+      await conn.query(`
+        UPDATE pedidos
+        SET id_chofer = ?
+        WHERE id_pedido = ?
+      `, [idChoferFinal, id])
+
+      await conn.commit()
+
+      return res.json({
+        success: true,
+        id_entrega
       })
     }
 
@@ -1568,6 +1675,7 @@ app.post('/pedidos/:id/en-curso', async (req, res) => {
     conn.release()
   }
 })
+
 
 // ENTREGAR PEDIDO (MEJORADO)
 // =============================
