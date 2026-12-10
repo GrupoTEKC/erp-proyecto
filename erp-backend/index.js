@@ -937,15 +937,17 @@ app.post('/pedidos-completo', async (req, res) => {
         tipo_pedido,
         dias_credito,
         total,
-        estado
+        estado,
+        pedido_ya_pagado
       )
-      VALUES (?, ?, ?, NOW(), ?, ?, 0, 'pendiente')
+      VALUES (?, ?, ?, NOW(), ?, ?, 0, 'pendiente', ?)
     `, [
       p.id_cliente,
       p.id_vendedor,
       p.id_ruta,
       tipoPedidoBD,
-      p.dias_credito || 0
+      p.dias_credito || 0,
+      yaPagado ? 1 : 0
     ])
 
     const id_pedido = pedidoResult.insertId
@@ -973,7 +975,7 @@ app.post('/pedidos-completo', async (req, res) => {
     if (yaPagado) {
       await conn.query(`
         UPDATE pedidos
-        SET total = ?, total_pagado = ?, estado = 'pagado'
+        SET total = ?, total_pagado = ?, estado = 'pagado', pedido_ya_pagado = 1
         WHERE id_pedido = ?
       `, [total, total, id_pedido])
 
@@ -1045,7 +1047,6 @@ app.post('/pedidos-completo', async (req, res) => {
     conn.release()
   }
 })
-
 
 // =============================
 // 🔥 PEDIDO MANUAL (NUEVO)
