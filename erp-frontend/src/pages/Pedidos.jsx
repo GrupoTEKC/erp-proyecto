@@ -555,20 +555,20 @@ Grupo Tekc agradece su preferencia.
                   >
                     <strong>✅ ESTATUS: YA PAGADO</strong>
                     <p style={{ margin: '4px 0 0 0' }}>
-                      <strong>Folio / Nota:</strong> {folio.trim()}
+                      <strong>Folio:</strong> {folio.trim()}
                     </p>
                     <p style={{ margin: '4px 0 0 0' }}>
                       <strong>Método de pago:</strong> {metodoPago}
                       {metodoPago === 'transferencia' && cuentaDestino ? ` (${cuentaDestino})` : ''}
                     </p>
                     <p style={{ margin: '4px 0 0 0' }}>
-                      <strong>Quién entrega / registra:</strong> {quienEntrega}
+                      <strong>Recibio el pago:</strong> {quienEntrega}
                     </p>
                   </div>
                 )}
 
                 <p>
-                  <strong>TOTAL:</strong> ${total}
+                  <strong>TOTAL RECIBIDO:</strong> ${total}
                 </p>
 
                 <hr />
