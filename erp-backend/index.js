@@ -2872,7 +2872,7 @@ app.get('/control-envios/:id_chofer', async (req, res) => {
   try {
     const { id_chofer } = req.params
 
-    // 🔹 Obtener pedidos en ruta con info general
+    // 🔹 Obtener pedidos en ruta con info general (normales sin tocar + ya pagados guiados por entregas)
     const [pedidos] = await conn.query(`
       SELECT 
         p.id_pedido,
@@ -2889,9 +2889,12 @@ app.get('/control-envios/:id_chofer', async (req, res) => {
       INNER JOIN clientes c ON p.id_cliente = c.id_cliente
       LEFT JOIN rutas r ON p.id_ruta = r.id_ruta
       INNER JOIN entregas e ON p.id_pedido = e.id_pedido
-      WHERE p.id_chofer = ?
-      AND p.estado = 'en_ruta'
-    `, [id_chofer])
+      WHERE (
+        (COALESCE(p.pedido_ya_pagado, 0) <> 1 AND p.id_chofer = ? AND p.estado = 'en_ruta')
+        OR
+        (p.pedido_ya_pagado = 1 AND e.estado = 'en_ruta' AND (e.id_chofer = ? OR p.id_chofer = ?))
+      )
+    `, [id_chofer, id_chofer, id_chofer])
 
     // 🔹 Para cada pedido, traer productos
     for (const pedido of pedidos) {
@@ -2960,7 +2963,6 @@ app.get('/control-envios/:id_chofer', async (req, res) => {
     conn.release()
   }
 })
-
 
 app.post('/control-envios/finalizar', async (req, res) => {
   const conn = await db.getConnection()
