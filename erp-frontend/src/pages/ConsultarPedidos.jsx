@@ -225,20 +225,20 @@ function ConsultarPedidos() {
   }
 
   const cargarProductos = async () => {
-  try {
-    const res = await fetch(`${urlLimpia}/productos`)
-    const data = await res.json()
-    setCatalogoProductos(data)
-  } catch (err) {
-    console.error(err)
+    try {
+      const res = await fetch(`${urlLimpia}/productos`)
+      const data = await res.json()
+      setCatalogoProductos(data)
+    } catch (err) {
+      console.error(err)
+    }
   }
- }
 
   useEffect(() => {
-     cargarPedidos()
-     cargarRutas()
-     cargarProductos()
-   }, [])
+    cargarPedidos()
+    cargarRutas()
+    cargarProductos()
+  }, [])
 
   const calcularDias = (fecha) => {
     if (!fecha) return 0
@@ -261,12 +261,12 @@ function ConsultarPedidos() {
   }
 
   const togglePedido = (id) => {
-  if (pedidosSeleccionados.includes(id)) {
-    setPedidosSeleccionados(pedidosSeleccionados.filter(p => p !== id))
-  } else {
-    setPedidosSeleccionados([...pedidosSeleccionados, id])
+    if (pedidosSeleccionados.includes(id)) {
+      setPedidosSeleccionados(pedidosSeleccionados.filter(p => p !== id))
+    } else {
+      setPedidosSeleccionados([...pedidosSeleccionados, id])
+    }
   }
-}
 
   const esPedidoYaPagado = (p) => Number(p.pedido_ya_pagado) === 1
 
@@ -333,24 +333,24 @@ function ConsultarPedidos() {
       }
     }
   }
-  
-const pedidosFiltrados = pedidos.filter(p =>
-  (
-    String(p.id_pedido || '').includes(busqueda) ||
-    (p.cliente || '').toLowerCase().includes(busqueda.toLowerCase())
+
+  const pedidosFiltrados = pedidos.filter(p =>
+    (
+      String(p.id_pedido || '').includes(busqueda) ||
+      (p.cliente || '').toLowerCase().includes(busqueda.toLowerCase())
+    )
+    &&
+    (
+      estadoSeleccionado === '' ||
+      estadoSeleccionado === 'todos' ||
+      p.estado === estadoSeleccionado
+    )
+    &&
+    (
+      fechaFiltro === '' ||
+      p.fecha_salida?.slice(0, 10) === fechaFiltro
+    )
   )
-  &&
-  (
-    estadoSeleccionado === '' ||
-    estadoSeleccionado === 'todos' ||
-    p.estado === estadoSeleccionado
-  )
-  &&
-  (
-   fechaFiltro === '' ||
-   p.fecha_salida?.slice(0, 10) === fechaFiltro
-  )
-)
 
   const pedidosYaPagadoFiltrados = pedidosFiltrados.filter(p =>
     esPedidoYaPagado(p) &&
@@ -358,7 +358,7 @@ const pedidosFiltrados = pedidos.filter(p =>
   )
 
   const pedidosNormalesFiltrados = pedidosFiltrados.filter(p => !esPedidoYaPagado(p))
-  
+
   const pedidosPorRuta = pedidosNormalesFiltrados.reduce((acc, pedido) => {
     const ruta = pedido.id_ruta || 'SIN RUTA'
     if (!acc[ruta]) acc[ruta] = []
@@ -366,51 +366,51 @@ const pedidosFiltrados = pedidos.filter(p =>
     return acc
   }, {})
 
-const abrirEntrega = async (id) => {
-  const res = await fetch(`${urlLimpia}/pedidos/${id}/detalle`)
-  const data = await res.json()
+  const abrirEntrega = async (id) => {
+    const res = await fetch(`${urlLimpia}/pedidos/${id}/detalle`)
+    const data = await res.json()
 
-  const ch = await fetch(`${urlLimpia}/choferes`)
-  const chData = await ch.json()
+    const ch = await fetch(`${urlLimpia}/choferes`)
+    const chData = await ch.json()
 
-  const un = await fetch(`${urlLimpia}/unidades`)
-  const unData = await un.json()
+    const un = await fetch(`${urlLimpia}/unidades`)
+    const unData = await un.json()
 
-  setChoferes(chData)
-  setUnidades(unData)
+    setChoferes(chData)
+    setUnidades(unData)
 
-  setForm({
-    id_chofer: data[0]?.id_chofer || '',
-    id_unidad: data[0]?.id_unidad || '',
-    comentario: '',
-    otro_chofer: false,
-    nombre_chofer: '',
-    apellido_paterno: '',
-    apellido_materno: '',
+    setForm({
+      id_chofer: data[0]?.id_chofer || '',
+      id_unidad: data[0]?.id_unidad || '',
+      comentario: '',
+      otro_chofer: false,
+      nombre_chofer: '',
+      apellido_paterno: '',
+      apellido_materno: '',
 
-   productos: data.map(p => {
-  const cantidadBase =
-    p.cantidad_planeada ??
-    p.cantidad_pedida ??
-    p.cantidad ??
-    0
+      productos: data.map(p => {
+        const cantidadBase =
+          p.cantidad_planeada ??
+          p.cantidad_pedida ??
+          p.cantidad ??
+          0
 
-  return {
-    id_producto: p.id_producto,
-    nombre: p.nombre,
-    cantidad_planeada: Number(cantidadBase),
-    cantidad_entregada: Number(cantidadBase)
+        return {
+          id_producto: p.id_producto,
+          nombre: p.nombre,
+          cantidad_planeada: Number(cantidadBase),
+          cantidad_entregada: Number(cantidadBase)
+        }
+      })
+    })
+
+    setPedidoSeleccionado(id)
+    setEditarChofer(false)
+    setEditarUnidad(false)
+    setModalEntrega(true)
   }
-})
-  })
 
-  setPedidoSeleccionado(id)
-  setEditarChofer(false)
-  setEditarUnidad(false)
-  setModalEntrega(true)
-}
-  
-const imprimirMultiples = async () => {
+  const imprimirMultiples = async () => {
     try {
       let listaChoferes = choferes
       if (listaChoferes.length === 0) {
@@ -420,26 +420,24 @@ const imprimirMultiples = async () => {
         listaChoferes = chData
       }
 
-     // Filtrar solo los pedidos válidos según la regla estricta (Bodega = pagado / Normal = en_ruta)
       const pedidosValidos = pedidos
         .filter(p => pedidosSeleccionados.includes(p.id_pedido))
         .filter(p => {
-          const isVentaBodega = Number(p.id_cliente) === 234 || Number(p.cliente_id) === 234;
-          const estado = (p.estado || '').toLowerCase();
-          
+          const isVentaBodega = Number(p.id_cliente) === 234 || Number(p.cliente_id) === 234
+          const estado = (p.estado || '').toLowerCase()
+
           if (isVentaBodega) {
-            return estado === 'pagado';
+            return estado === 'pagado'
           } else {
-            return estado === 'en_ruta' || estado === 'en ruta';
+            return estado === 'en_ruta' || estado === 'en ruta'
           }
-        });
+        })
 
       if (pedidosValidos.length === 0) {
-        alert("No hay pedidos elegibles para imprimir en tu selección.\n\n- Pedidos normales: Deben estar EN RUTA.\n- Venta en Bodega: Debe estar PAGADO.");
-        return;
+        alert("No hay pedidos elegibles para imprimir en tu selección.\n\n- Pedidos normales: Deben estar EN RUTA.\n- Venta en Bodega: Debe estar PAGADO.")
+        return
       }
-      
-      // Agrupar por chofer, unidad y fecha
+
       const grupos = {}
       pedidosValidos.forEach(p => {
         const key = `${p.id_chofer}-${p.id_unidad}-${p.fecha_programada?.slice(0, 10)}`
@@ -447,18 +445,18 @@ const imprimirMultiples = async () => {
         grupos[key].push(p)
       })
 
-let contenidoTotal = `
-  <div class="header-empresa">
-    <div class="texto-empresa">
-      <div class="titulo-empresa">GRUPO TEKC</div>
-      <div>Carretera federal Perote – Teziutlán, Calle Piñón No. 2, Loc. Magueyitos</div>
-    </div>
-    <div class="logos-secundarios">
-      <img src="${logo2}" alt="Firmetec" />
-      <img src="${logo3}" alt="Pegatek" />
-    </div>
-  </div>
-`
+      let contenidoTotal = `
+        <div class="header-empresa">
+          <div class="texto-empresa">
+            <div class="titulo-empresa">GRUPO TEKC</div>
+            <div>Carretera federal Perote – Teziutlán, Calle Piñón No. 2, Loc. Magueyitos</div>
+          </div>
+          <div class="logos-secundarios">
+            <img src="${logo2}" alt="Firmetec" />
+            <img src="${logo3}" alt="Pegatek" />
+          </div>
+        </div>
+      `
 
       for (const grupoKey in grupos) {
         const pedidosGrupo = grupos[grupoKey]
@@ -483,29 +481,27 @@ let contenidoTotal = `
           const detalle = detalles[i]
           const municipio = detalle[0]?.municipio || ''
 
-       // 🟢 Procesar detalle para Priorizar 'cantidad_entregada' estricta y formatear números
-      const detalleProcesado = detalle.map(p => {
-        const cantEntregada = (p.cantidad_entregada !== undefined && p.cantidad_entregada !== null) 
-          ? Number(p.cantidad_entregada) 
-          : Number(p.cantidad_planeada ?? p.cantidad ?? p.cantidad_pedida ?? 0);
-          
-        const precio = Number(p.precio_unitario ?? p.precio_venta ?? p.precio ?? p.precio_lista ?? 0);
-        const subtotalNum = cantEntregada * precio;
+          const detalleProcesado = detalle.map(p => {
+            const cantEntregada = (p.cantidad_entregada !== undefined && p.cantidad_entregada !== null) 
+              ? Number(p.cantidad_entregada) 
+              : Number(p.cantidad_planeada ?? p.cantidad ?? p.cantidad_pedida ?? 0)
 
-        return {
-          ...p,
-          cantidadFinal: cantEntregada,
-          // Formateo con comas en español (México)
-          cantidadFormateada: cantEntregada.toLocaleString('es-MX'),
-          precioFinal: precio.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-          subtotalFormateado: subtotalNum.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-          subtotal: subtotalNum
-        };
-      }).filter(p => p.cantidadFinal > 0);
+            const precio = Number(p.precio_unitario ?? p.precio_venta ?? p.precio ?? p.precio_lista ?? 0)
+            const subtotalNum = cantEntregada * precio
 
-      const totalPedido = detalleProcesado.reduce((total, p) => total + p.subtotal, 0);
-      const totalPedidoFormateado = totalPedido.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-          
+            return {
+              ...p,
+              cantidadFinal: cantEntregada,
+              cantidadFormateada: cantEntregada.toLocaleString('es-MX'),
+              precioFinal: precio.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+              subtotalFormateado: subtotalNum.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+              subtotal: subtotalNum
+            }
+          }).filter(p => p.cantidadFinal > 0)
+
+          const totalPedido = detalleProcesado.reduce((total, p) => total + p.subtotal, 0)
+          const totalPedidoFormateado = totalPedido.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
           bloquePedidos += `
             <div class="pedido">
               <div class="titulo-pedido">
@@ -524,26 +520,25 @@ let contenidoTotal = `
                 </thead>
                 <tbody>
                   ${detalleProcesado.map(p => `
-        <tr>
-          <td style="width:60px;text-align:center;">${p.cantidadFormateada}</td>
-          <td>${p.nombre || ''}</td>
-          <td style="width:90px;text-align:right;">$${p.precioFinal}</td>
-          <td style="width:110px;text-align:right;">$${p.subtotalFormateado}</td>
-        </tr>
-      `).join('')}
-      
+                    <tr>
+                      <td style="width:60px;text-align:center;">${p.cantidadFormateada}</td>
+                      <td>${p.nombre || ''}</td>
+                      <td style="width:90px;text-align:right;">$${p.precioFinal}</td>
+                      <td style="width:110px;text-align:right;">$${p.subtotalFormateado}</td>
+                    </tr>
+                  `).join('')}
                 </tbody>
               </table>
-          <div class="total">
-        TOTAL: $${totalPedidoFormateado}
-      </div>
+              <div class="total">
+                TOTAL: $${totalPedidoFormateado}
+              </div>
             </div>
           `
         }
 
         contenidoTotal += `
           <div class="hoja">
-          <img src="${logo}" class="watermark" alt="marca de agua" />
+            <img src="${logo}" class="watermark" alt="marca de agua" />
             <div class="contenido">
               <div class="header">
                 <div class="fecha">
@@ -566,7 +561,6 @@ let contenidoTotal = `
         `
       }
 
-      // Abre y escribe UNA SOLA VEZ en la ventana
       const win = window.open('', '_blank')
       win.document.write(`
         <html>
@@ -580,672 +574,639 @@ let contenidoTotal = `
               table { width: 100%; border-collapse: collapse; }
               td, th { padding: 4px; border: 1px solid #ccc; }
               .total { text-align: right; font-weight: bold; margin-top: 5px; }
-@media print {
-  @page {
-    size: letter portrait;
-    margin: 6mm 8mm;
-  }
-  body { 
-    margin: 0; 
-    padding: 0; 
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-  .hoja {
-    display: block !important;
-    height: auto !important;
-    min-height: 0 !important;
-    page-break-after: always; 
-    page-break-inside: avoid; 
-    box-sizing: border-box; 
-  }
-}
-.firmas { 
-  margin-top: 65px; 
-  display: flex; 
-  justify-content: space-between; 
-  page-break-inside: avoid;
-}
-.firma { 
-  width: 42%; 
-  text-align: center; 
-  font-size: 10px; 
-}
+              @media print {
+                @page {
+                  size: letter portrait;
+                  margin: 6mm 8mm;
+                }
+                body { 
+                  margin: 0; 
+                  padding: 0; 
+                  -webkit-print-color-adjust: exact !important;
+                  print-color-adjust: exact !important;
+                }
+                .hoja {
+                  display: block !important;
+                  height: auto !important;
+                  min-height: 0 !important;
+                  page-break-after: always; 
+                  page-break-inside: avoid; 
+                  box-sizing: border-box; 
+                }
+              }
+              .firmas { 
+                margin-top: 65px; 
+                display: flex; 
+                justify-content: space-between; 
+                page-break-inside: avoid;
+              }
+              .firma { 
+                width: 42%; 
+                text-align: center; 
+                font-size: 10px; 
+              }
+              .watermark {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: 480px;
+                opacity: 0.08;
+                pointer-events: none;
+                z-index: 0;
+              }
+              .linea { border-top: 1px solid #000; padding-top: 4px; font-weight: bold; }
+              .header-empresa {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 15px;
+                padding-bottom: 8px;
+                border-bottom: 1px solid #ddd;
+              }
+              .texto-empresa {
+                font-size: 11px;
+                line-height: 1.3;
+              }
+              .titulo-empresa {
+                font-size: 30px;
+                font-weight: bold;
+                text-transform: uppercase;
+                margin-bottom: 3px;
+              }
+              .logos-secundarios {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+              }
+              .logos-secundarios img {
+                height: 38px;
+                width: auto;
+                object-fit: contain;
+              }
+            </style>
+          </head>
+          <body>
+            ${contenidoTotal}
+          </body>
+        </html>
+      `)
 
-                .watermark {
-  position: absolute;  /* Hace que la imagen "flote" encima de la hoja sin empujar el texto */
-  top: 50%;            /* Centra verticalmente */
-  left: 50%;           /* Centra horizontalmente */
-  transform: translate(-50%, -50%); /* Ajusta el centro exacto de la imagen */
-  width: 480px;        /* Tamaño del logo en la hoja */
-  opacity: 0.08;       /* Qué tan transparente se ve (0.08 es muy tenue) */
-  pointer-events: none;
-  z-index: 0;
-}
-                .linea { border-top: 1px solid #000; padding-top: 4px; font-weight: bold; }
+      win.document.close()
 
-.header-empresa {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 15px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #ddd;
-}
+      win.onload = () => {
+        win.focus()
+        win.print()
+      }
 
-.texto-empresa {
-  font-size: 11px;
-  line-height: 1.3;
-}
-
-.titulo-empresa {
-  font-size: 30px;
-  font-weight: bold;
-  text-transform: uppercase;
-  margin-bottom: 3px;
-}
-
-.logos-secundarios {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.logos-secundarios img {
-  height: 38px; /* 👈 Garantiza que ambos logos tengan exactamente el mismo tamaño */
-  width: auto;
-  object-fit: contain;
-}
-           </style>
-</head>
-<body>
-  ${contenidoTotal}
-</body>
-</html>
-`);
-      
-win.document.close();
-
-// 🔥 Regresar a la lógica de win.onload que tenías antes:
-win.onload = () => {
-  win.focus();
-  win.print();
-};
-
-setPedidosSeleccionados([]);
+      setPedidosSeleccionados([])
     } catch (error) {
       console.error("Error al imprimir múltiples:", error)
       alert("Ocurrió un error al generar la impresión.")
     }
   }
 
+  const imprimirPreviaMultiples = async () => {
+    try {
+      const pedidosValidos = pedidos
+        .filter(p => pedidosSeleccionados.includes(p.id_pedido))
+        .filter(p => p.estado === 'pendiente' || p.estado === 'programado')
 
-const imprimirPreviaMultiples = async () => {
-  try {
-    // 1. Filtrar SOLO pedidos seleccionados que estén en 'pendiente' o 'programado'
-    const pedidosValidos = pedidos
-      .filter(p => pedidosSeleccionados.includes(p.id_pedido))
-      .filter(p => p.estado === 'pendiente' || p.estado === 'programado')
+      if (pedidosValidos.length === 0) {
+        alert("Selecciona al menos un pedido PENDIENTE o PROGRAMADO para realizar la impresión previa.")
+        return
+      }
 
-    if (pedidosValidos.length === 0) {
-      alert("Selecciona al menos un pedido PENDIENTE o PROGRAMADO para realizar la impresión previa.")
-      return
-    }
-
-    // 2. Traer el detalle de los pedidos seleccionados desde el Backend
-    const detalles = await Promise.all(
-      pedidosValidos.map(p => 
-        fetch(`${urlLimpia}/pedidos/${p.id_pedido}/detalle`).then(r => r.json())
+      const detalles = await Promise.all(
+        pedidosValidos.map(p => 
+          fetch(`${urlLimpia}/pedidos/${p.id_pedido}/detalle`).then(r => r.json())
+        )
       )
-    )
 
-    let bloquesPedidos = ''
+      let bloquesPedidos = ''
 
-    for (let i = 0; i < pedidosValidos.length; i++) {
-      const pedido = pedidosValidos[i]
-      const detalle = detalles[i]
+      for (let i = 0; i < pedidosValidos.length; i++) {
+        const pedido = pedidosValidos[i]
+        const detalle = detalles[i]
 
-      // Lógica COALESCE: usa cantidad_planeada si existe y es > 0, de lo contrario la 'cantidad' original
-      const detalleProcesado = detalle.map(p => {
-        const cantPlaneada = Number(p.cantidad_planeada)
-        const cantOriginal = Number(p.cantidad ?? p.cantidad_pedida ?? 0)
-        
-        const cantFinal = (cantPlaneada && cantPlaneada > 0) ? cantPlaneada : cantOriginal
-        const precio = Number(p.precio_unitario ?? p.precio_venta ?? p.precio ?? 0)
-        const subtotalNum = cantFinal * precio
+        const detalleProcesado = detalle.map(p => {
+          const cantPlaneada = Number(p.cantidad_planeada)
+          const cantOriginal = Number(p.cantidad ?? p.cantidad_pedida ?? 0)
 
-        return {
-          ...p,
-          cantFinal,
-          cantFormateada: cantFinal.toLocaleString('es-MX'),
-          precioFormateado: precio.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-          subtotalFormateado: subtotalNum.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-          subtotal: subtotalNum
-        }
-      }).filter(p => p.cantFinal > 0)
+          const cantFinal = (cantPlaneada && cantPlaneada > 0) ? cantPlaneada : cantOriginal
+          const precio = Number(p.precio_unitario ?? p.precio_venta ?? p.precio ?? 0)
+          const subtotalNum = cantFinal * precio
 
-      const totalPedido = detalleProcesado.reduce((sum, item) => sum + item.subtotal, 0)
-      const totalPedidoFormateado = totalPedido.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+          return {
+            ...p,
+            cantFinal,
+            cantFormateada: cantFinal.toLocaleString('es-MX'),
+            precioFormateado: precio.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            subtotalFormateado: subtotalNum.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            subtotal: subtotalNum
+          }
+        }).filter(p => p.cantFinal > 0)
 
-      bloquesPedidos += `
-        <div class="pedido" style="page-break-inside: avoid; border: 1px solid #000; padding: 12px; margin-bottom: 20px; border-radius: 6px;">
-          <div style="font-weight: bold; font-size: 14px; margin-bottom: 8px; border-bottom: 1px solid #ccc; padding-bottom: 6px; display: flex; justify-content: space-between;">
-            <span>ORDEN DE SURTIDO (PREVIA) - PEDIDO #${pedido.id_pedido}</span>
-            <span style="text-transform: uppercase;">ESTATUS: <b>${pedido.estado || ''}</b></span>
+        const totalPedido = detalleProcesado.reduce((sum, item) => sum + item.subtotal, 0)
+        const totalPedidoFormateado = totalPedido.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+        bloquesPedidos += `
+          <div class="pedido" style="page-break-inside: avoid; border: 1px solid #000; padding: 12px; margin-bottom: 20px; border-radius: 6px;">
+            <div style="font-weight: bold; font-size: 14px; margin-bottom: 8px; border-bottom: 1px solid #ccc; padding-bottom: 6px; display: flex; justify-content: space-between;">
+              <span>ORDEN DE SURTIDO (PREVIA) - PEDIDO #${pedido.id_pedido}</span>
+              <span style="text-transform: uppercase;">ESTATUS: <b>${pedido.estado || ''}</b></span>
+            </div>
+            <div style="font-size: 12px; margin-bottom: 10px;">
+              <b>Cliente:</b> ${pedido.cliente || ''} ${pedido.nombre_tienda ? ' - ' + pedido.nombre_tienda : ''} <br/>
+              <b>Ruta:</b> Ruta ${pedido.id_ruta || ''} - ${obtenerNombreRuta(pedido.id_ruta)}
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+              <thead>
+                <tr style="background: #f0f0f0;">
+                  <th style="border: 1px solid #ccc; padding: 6px; text-align: center; width: 45px;">Check</th>
+                  <th style="border: 1px solid #ccc; padding: 6px; text-align: center; width: 90px;">Cant. A Surtir</th>
+                  <th style="border: 1px solid #ccc; padding: 6px; text-align: left;">Producto</th>
+                  <th style="border: 1px solid #ccc; padding: 6px; text-align: center; width: 100px;">Cant. Real Embarcada</th>
+                  <th style="border: 1px solid #ccc; padding: 6px; text-align: right; width: 90px;">P. Unit.</th>
+                  <th style="border: 1px solid #ccc; padding: 6px; text-align: right; width: 100px;">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${detalleProcesado.map(item => `
+                  <tr>
+                    <td style="border: 1px solid #ccc; padding: 4px; text-align: center;">
+                      <div style="width: 18px; height: 18px; border: 1.5px solid #333; margin: 0 auto; border-radius: 3px;"></div>
+                    </td>
+                    <td style="border: 1px solid #ccc; padding: 6px; text-align: center; font-weight: bold; font-size: 13px;">${item.cantFormateada}</td>
+                    <td style="border: 1px solid #ccc; padding: 6px;">${item.nombre || ''}</td>
+                    <td style="border: 1px solid #ccc; padding: 6px;"></td>
+                    <td style="border: 1px solid #ccc; padding: 6px; text-align: right;">$${item.precioFormateado}</td>
+                    <td style="border: 1px solid #ccc; padding: 6px; text-align: right;">$${item.subtotalFormateado}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+
+            <div style="text-align: right; font-weight: bold; margin-top: 8px; font-size: 13px;">
+              ESTIMADO TOTAL: $${totalPedidoFormateado}
+            </div>
           </div>
-          <div style="font-size: 12px; margin-bottom: 10px;">
-            <b>Cliente:</b> ${pedido.cliente || ''} ${pedido.nombre_tienda ? ' - ' + pedido.nombre_tienda : ''} <br/>
-            <b>Ruta:</b> Ruta ${pedido.id_ruta || ''} - ${obtenerNombreRuta(pedido.id_ruta)}
-          </div>
-          
-       <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
-  <thead>
-    <tr style="background: #f0f0f0;">
-      <th style="border: 1px solid #ccc; padding: 6px; text-align: center; width: 45px;">Check</th>
-      <th style="border: 1px solid #ccc; padding: 6px; text-align: center; width: 90px;">Cant. A Surtir</th>
-      <th style="border: 1px solid #ccc; padding: 6px; text-align: left;">Producto</th>
-      <!-- 🟢 NUEVA COLUMNA -->
-      <th style="border: 1px solid #ccc; padding: 6px; text-align: center; width: 100px;">Cant. Real Embarcada</th>
-      <th style="border: 1px solid #ccc; padding: 6px; text-align: right; width: 90px;">P. Unit.</th>
-      <th style="border: 1px solid #ccc; padding: 6px; text-align: right; width: 100px;">Subtotal</th>
-    </tr>
-  </thead>
-  <tbody>
-    ${detalleProcesado.map(item => `
-      <tr>
-        <td style="border: 1px solid #ccc; padding: 4px; text-align: center;">
-          <div style="width: 18px; height: 18px; border: 1.5px solid #333; margin: 0 auto; border-radius: 3px;"></div>
-        </td>
-        <td style="border: 1px solid #ccc; padding: 6px; text-align: center; font-weight: bold; font-size: 13px;">${item.cantFormateada}</td>
-        <td style="border: 1px solid #ccc; padding: 6px;">${item.nombre || ''}</td>
-        <!-- 🟢 CELDA VACÍA PARA ESCRIBIR A MANO -->
-        <td style="border: 1px solid #ccc; padding: 6px;"></td>
-        <td style="border: 1px solid #ccc; padding: 6px; text-align: right;">$${item.precioFormateado}</td>
-        <td style="border: 1px solid #ccc; padding: 6px; text-align: right;">$${item.subtotalFormateado}</td>
-      </tr>
-    `).join('')}
-  </tbody>
-</table>
+        `
+      }
 
-          <div style="text-align: right; font-weight: bold; margin-top: 8px; font-size: 13px;">
-            ESTIMADO TOTAL: $${totalPedidoFormateado}
+      const win = window.open('', '_blank')
+      win.document.write(`
+        <html>
+          <head>
+            <title>Impresión Previa de Pedidos</title>
+            <style>
+              body { font-family: Arial, sans-serif; padding: 15px; font-size: 12px; }
+              .header-banner { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #8B1E1E; padding-bottom: 10px; }
+              .watermark-text { color: #8B1E1E; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+              @media print {
+                @page { size: letter portrait; margin: 8mm; }
+                body { margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+              }
+            </style>
+          </head>
+          <body>
+            <div class="header-banner">
+              <h2 style="margin: 0; color: #071849;">GRUPO TEKC - HOJA DE PRE-EMBARQUE</h2>
+              <span class="watermark-text">*** DOCUMENTO PREVIO - NO VÁLIDO COMO ENTREGA FINAL ***</span>
+            </div>
+
+            ${bloquesPedidos}
+
+            <div style="margin-top: 40px; page-break-inside: avoid; display: flex; justify-content: space-around; text-align: center;">
+              <div style="width: 40%;">
+                <div style="border-bottom: 1px solid #000; margin-bottom: 5px;"></div>
+                <span style="font-size: 11px; font-weight: bold; text-transform: uppercase;">Firma y nombre del montacargista 1</span>
+              </div>
+              <div style="width: 40%;">
+                <div style="border-bottom: 1px solid #000; margin-bottom: 5px;"></div>
+                <span style="font-size: 11px; font-weight: bold; text-transform: uppercase;">Firma y nombre del montacargista 2</span>
+              </div>
+            </div>
+          </body>
+        </html>
+      `)
+      win.document.close()
+
+      win.onload = () => {
+        win.focus()
+        win.print()
+      }
+
+    } catch (error) {
+      console.error("Error en la impresión previa:", error)
+      alert("Ocurrió un error al generar la impresión previa.")
+    }
+  }
+
+  const imprimirPedido = async (pedido) => {
+    try {
+      const res = await fetch(`${urlLimpia}/pedidos/${pedido.id_pedido}/detalle`)
+      const detalle = await res.json()
+
+      const pedidoActual = pedidos.find(
+        p => p.id_pedido === pedido.id_pedido
+      )
+
+      const idChofer =
+        detalle[0]?.id_chofer ||
+        pedidoActual?.id_chofer ||
+        null
+
+      const choferEncontrado = choferes.find(
+        c => c.id_chofer === idChofer
+      )
+
+      const choferNombre =
+        detalle[0]?.nombre_chofer ||
+        (choferEncontrado
+          ? `${choferEncontrado.nombre} ${choferEncontrado.apellido_paterno || ''} ${choferEncontrado.apellido_materno || ''}`.trim()
+          : 'SIN CHOFER')
+
+      const fechaActual = new Date().toLocaleDateString()
+      const horaActual = new Date().toLocaleTimeString()
+
+      const logoSrc = logo
+      const logo2Src = logo2
+      const logo3Src = logo3
+
+      const totalPedido = detalle.reduce((total, p) => {
+        const cantidad = Number(
+          p.cantidad_entregada ??
+          p.cantidad_planeada ??
+          p.cantidad ??
+          p.cantidad_pedida ??
+          0
+        )
+
+        const precio = Number(
+          p.precio_unitario ??
+          p.precio_venta ??
+          p.precio ??
+          p.precio_lista ??
+          p.precio_final ??
+          p.precio_cliente ??
+          0
+        )
+
+        return total + (cantidad * precio)
+      }, 0)
+
+      const contenido = `
+        <div class="copia">
+          <div class="header">
+            <div class="logos">
+              <img src="${logoSrc}" alt="logo principal" />
+            </div>
+
+            <div class="empresa">
+              <div class="titulo">GRUPO TEKC</div>
+              <div>Carretera federal Perote – Teziutlán, Calle Piñón No. 2, Loc. Magueyitos</div>
+              <div>Tel. 282-596-67-39</div>
+            </div>
+
+            <div class="folio">
+              <div><strong>Pedido #${pedido.id_pedido}</strong></div>
+              <div>${fechaActual}</div>
+              <div>${horaActual}</div>
+            </div>
+          </div>
+
+          <div class="datos">
+            <div><strong>Cliente:</strong> ${pedidoActual?.cliente || ''}</div>
+            <div><strong>Tienda:</strong> ${pedidoActual?.nombre_tienda || ''}</div>
+            <div><strong>Ruta:</strong> ${obtenerNombreRuta(pedidoActual?.id_ruta)}</div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th style="width:70px;">Cant.</th>
+                <th>Descripción</th>
+                <th style="width:90px;">P. Unit.</th>
+                <th style="width:110px;">Subtotal</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              ${detalle.map(p => {
+                const cantidad = Number(
+                  p.cantidad_entregada ??
+                  p.cantidad_planeada ??
+                  p.cantidad ??
+                  p.cantidad_pedida ??
+                  0
+                )
+
+                const precio = Number(
+                  p.precio_unitario ??
+                  p.precio_venta ??
+                  p.precio ??
+                  p.precio_lista ??
+                  p.precio_final ??
+                  p.precio_cliente ??
+                  0
+                )
+
+                const subtotal = cantidad * precio
+
+                return `
+                  <tr>
+                    <td>${cantidad}</td>
+                    <td>${p.nombre || ''}</td>
+                    <td>$${precio.toFixed(2)}</td>
+                    <td>$${subtotal.toFixed(2)}</td>
+                  </tr>
+                `
+              }).join('')}
+
+              <tr>
+                <td colspan="3" style="text-align:right;">
+                  <strong>Total pedido</strong>
+                </td>
+                <td>
+                  <strong>$${totalPedido.toFixed(2)}</strong>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="firmas">
+            <div class="firma">
+              <div class="linea">CHOFER</div>
+              <div class="nombre-firma">${choferNombre}</div>
+            </div>
+
+            <div class="firma">
+              <div class="linea">AUTORIZO</div>
+              <div class="nombre-firma">SUPERVISOR: JOSHUA ALVAREZ MENDEZ </div>
+            </div>
           </div>
         </div>
       `
-    }
 
-    // 3. Abrir la ventana de impresión
-    const win = window.open('', '_blank')
-    win.document.write(`
-      <html>
-        <head>
-          <title>Impresión Previa de Pedidos</title>
-          <style>
-            body { font-family: Arial, sans-serif; padding: 15px; font-size: 12px; }
-            .header-banner { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #8B1E1E; padding-bottom: 10px; }
-            .watermark-text { color: #8B1E1E; font-size: 11px; font-weight: bold; text-transform: uppercase; }
-            @media print {
-              @page { size: letter portrait; margin: 8mm; }
-              body { margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="header-banner">
-            <h2 style="margin: 0; color: #071849;">GRUPO TEKC - HOJA DE PRE-EMBARQUE</h2>
-            <span class="watermark-text">*** DOCUMENTO PREVIO - NO VÁLIDO COMO ENTREGA FINAL ***</span>
-          </div>
+      const win = window.open('', '_blank', 'width=900,height=700')
 
-          <!-- Todos los pedidos impresos -->
-          ${bloquesPedidos}
+      win.document.write(`
+        <html>
+          <head>
+            <title>Remisión ${pedido.id_pedido}</title>
 
-          <!-- 🟢 FIRMAS GENERALES DE HOJA (Aparece una sola vez al final del documento) -->
-          <div style="margin-top: 40px; page-break-inside: avoid; display: flex; justify-content: space-around; text-align: center;">
-            <div style="width: 40%;">
-              <div style="border-bottom: 1px solid #000; margin-bottom: 5px;"></div>
-              <span style="font-size: 11px; font-weight: bold; text-transform: uppercase;">Firma y nombre del montacargista 1</span>
-            </div>
-            <div style="width: 40%;">
-              <div style="border-bottom: 1px solid #000; margin-bottom: 5px;"></div>
-              <span style="font-size: 11px; font-weight: bold; text-transform: uppercase;">Firma y nombre del montacargista 2</span>
-            </div>
-          </div>
-        </body>
-      </html>
-    `)
-    win.document.close()
-    
-    win.onload = () => {
-      win.focus()
-      win.print()
-    }
+            <style>
+              * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+              }
 
-  } catch (error) {
-    console.error("Error en la impresión previa:", error)
-    alert("Ocurrió un error al generar la impresión previa.")
-  }
-}
-  
-     const imprimirPedido = async (pedido) => {
-  try {
-     const res = await fetch(`${urlLimpia}/pedidos/${pedido.id_pedido}/detalle`)
-     const detalle = await res.json()
-
-     const pedidoActual = pedidos.find(
-     p => p.id_pedido === pedido.id_pedido
-     )
-
-    // 🔥 SACAR ID DE CHOFER (de donde venga)
-    const idChofer =
-      detalle[0]?.id_chofer ||
-      pedidoActual?.id_chofer ||
-      null
-
-    // 🔥 BUSCAR EN LISTA LOCAL (por si existe)
-    const choferEncontrado = choferes.find(
-      c => c.id_chofer === idChofer
-    )
-
-    // 🔥 ARMAR NOMBRE CORRECTAMENTE
-    const choferNombre =
-      detalle[0]?.nombre_chofer || // 👈 si backend ya lo manda
-      (choferEncontrado
-        ? `${choferEncontrado.nombre} ${choferEncontrado.apellido_paterno || ''} ${choferEncontrado.apellido_materno || ''}`.trim()
-        : 'SIN CHOFER')
-
-    const fechaActual = new Date().toLocaleDateString()
-    const horaActual = new Date().toLocaleTimeString()
-
-    const logoSrc = logo
-    const logo2Src = logo2
-    const logo3Src = logo3
-
-
-    const totalPedido = detalle.reduce((total, p) => {
-  const cantidad = Number(
-    p.cantidad_entregada ??
-    p.cantidad_planeada ??
-    p.cantidad ??
-    p.cantidad_pedida ??
-    0
-  )
-
-  const precio = Number(
-    p.precio_unitario ??
-    p.precio_venta ??
-    p.precio ??
-    p.precio_lista ??
-    p.precio_final ??
-    p.precio_cliente ??
-    0
-  )
-
-  return total + (cantidad * precio)
-}, 0)
-    
-    const contenido = `
-      <div class="copia">
-        <div class="header">
-          <div class="logos">
-            <img src="${logoSrc}" alt="logo principal" />
-          </div>
-
-          <div class="empresa">
-            <div class="titulo">GRUPO TEKC</div>
-            <div>Carretera federal Perote – Teziutlán, Calle Piñón No. 2, Loc. Magueyitos</div>
-            <div>Tel. 282-596-67-39</div>
-          </div>
-
-          <div class="folio">
-            <div><strong>Pedido #${pedido.id_pedido}</strong></div>
-            <div>${fechaActual}</div>
-            <div>${horaActual}</div>
-          </div>
-        </div>
-
-        <div class="datos">
-          <div><strong>Cliente:</strong> ${pedidoActual?.cliente || ''}</div>
-          <div><strong>Tienda:</strong> ${pedidoActual?.nombre_tienda || ''}</div>
-          <div><strong>Ruta:</strong> ${obtenerNombreRuta(pedidoActual?.id_ruta)}</div>
-        </div>
-
-        <table>
-          <thead>
-            <tr>
-              <th style="width:70px;">Cant.</th>
-              <th>Descripción</th>
-              <th style="width:90px;">P. Unit.</th>
-              <th style="width:110px;">Subtotal</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            ${detalle.map(p => {
-              const cantidad = Number(
-                p.cantidad_entregada ??
-                p.cantidad_planeada ??
-                p.cantidad ??
-                p.cantidad_pedida ??
-                0
-              )
-
-              const precio = Number(
-                p.precio_unitario ??
-                p.precio_venta ??
-                p.precio ??
-                p.precio_lista ??
-                p.precio_final ??
-                p.precio_cliente ??
-                0
-              )
-
-              const subtotal = cantidad * precio
-
-              
-              
-              return `
-                <tr>
-                  <td>${cantidad}</td>
-                  <td>${p.nombre || ''}</td>
-                  <td>$${precio.toFixed(2)}</td>
-                  <td>$${subtotal.toFixed(2)}</td>
-                </tr>
-              `
-            }).join('')}
-
-           <tr>
-           <td colspan="3" style="text-align:right;">
-           <strong>Total pedido</strong>
-           </td>
-           <td>
-           <strong>$${totalPedido.toFixed(2)}</strong>
-           </td>
-          </tr>
-          </tbody>
-        </table>
-
-     <div class="firmas">
-          <div class="firma">
-            <div class="linea">CHOFER</div>
-            <div class="nombre-firma">${choferNombre}</div>
-          </div>
-
-
-          <div class="firma">
-            <div class="linea">AUTORIZO</div>
-            <div class="nombre-firma">SUPERVISOR: JOSHUA ALVAREZ MENDEZ </div>
-          </div>
-        </div>
-      </div>
-    `
-
-    const win = window.open('', '_blank', 'width=900,height=700')
-
-  win.document.write(`
-      <html>
-        <head>
-          <title>Remisión ${pedido.id_pedido}</title>
-
-          <style>
-            * {
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-            }
-
-            body {
-              font-family: Arial, sans-serif;
-              margin: 0;
-              padding: 0;
-              color: #000;
-            }
-
-            .copia {
-              position: relative;
-              height: 49vh;
-              padding: 14px 22px;
-              box-sizing: border-box;
-              border-bottom: 1px dashed #888;
-              overflow: hidden;
-            }
-
-            .header {
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              margin-bottom: 10px;
-            }
-
-            .logos {
-              display: flex;
-              align-items: center;
-              gap: 12px;
-              width: 240px;
-            }
-
-            .logos img {
-              display: block;
-            }
-
-            .logos img:nth-child(1) {
-              height: 82px;
-              width: auto;
-            }
-
-            .logos img:nth-child(2),
-            .logos img:nth-child(3) {
-              height: 36px;
-              width: auto;
-            }
-
-            .empresa {
-              flex: 1;
-              text-align: center;
-              font-size: 11px;
-              line-height: 1.4;
-              margin: 0 auto;
-            }
-
-            .titulo {
-              font-size: 19px;
-              font-weight: bold;
-              letter-spacing: 0.5px;
-              margin-bottom: 4px;
-            }
-
-            .folio {
-              width: 130px;
-              text-align: right;
-              font-size: 10px;
-              line-height: 1.4;
-            }
-
-            .datos {
-              margin-top: 8px;
-              margin-bottom: 12px;
-              font-size: 10px;
-              line-height: 1.6;
-            }
-
-            table {
-              width: 100%;
-              border-collapse: collapse;
-              font-size: 10px;
-            }
-
-            th, td {
-              border: 1px solid #888;
-              padding: 5px 6px;
-            }
-
-            th {
-              background: #f2dede;
-              color: #7a1c1c;
-              text-align: left;
-            }
-
-            tbody tr:nth-child(even) {
-              background: #fafafa;
-            }
-
-            .firmas {
-              margin-top: 130px;
-              display: flex;
-              justify-content: space-between;
-            }
-
-            .firma {
-              width: 42%;
-              text-align: center;
-              font-size: 10px;
-            }
-
-            .linea {
-              border-top: 1px solid #000;
-              padding-top: 4px;
-              font-weight: bold;
-            }
-
-            .nombre-firma {
-              margin-top: 4px;
-              min-height: 14px;
-            }
-
-            @media print {
               body {
+                font-family: Arial, sans-serif;
                 margin: 0;
                 padding: 0;
+                color: #000;
               }
-            }
-          </style>
-        </head>
 
-        <body>
-          ${contenido}
-          ${contenido}
-        </body>
-      </html>
-    `)
+              .copia {
+                position: relative;
+                height: 49vh;
+                padding: 14px 22px;
+                box-sizing: border-box;
+                border-bottom: 1px dashed #888;
+                overflow: hidden;
+              }
 
-    win.document.close()
+              .header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                margin-bottom: 10px;
+              }
 
-    setTimeout(() => {
-      win.focus()
-      win.print()
-      win.close()
-    }, 900)
+              .logos {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                width: 240px;
+              }
 
-  } catch (error) {
-    console.error(error)
-    alert('No se pudo imprimir')
-  }
-}
-  
-const guardarEntrega = async () => {
-  try {
-    // 1. Obtener los datos del pedido actual
-    const pedidoActual = pedidos.find(p => p.id_pedido === pedidoSeleccionado)
+              .logos img {
+                display: block;
+              }
 
-    if (!pedidoActual) {
-      alert('No se ha seleccionado ningún pedido válido para procesar.')
-      return
+              .logos img:nth-child(1) {
+                height: 82px;
+                width: auto;
+              }
+
+              .logos img:nth-child(2),
+              .logos img:nth-child(3) {
+                height: 36px;
+                width: auto;
+              }
+
+              .empresa {
+                flex: 1;
+                text-align: center;
+                font-size: 11px;
+                line-height: 1.4;
+                margin: 0 auto;
+              }
+
+              .titulo {
+                font-size: 19px;
+                font-weight: bold;
+                letter-spacing: 0.5px;
+                margin-bottom: 4px;
+              }
+
+              .folio {
+                width: 130px;
+                text-align: right;
+                font-size: 10px;
+                line-height: 1.4;
+              }
+
+              .datos {
+                margin-top: 8px;
+                margin-bottom: 12px;
+                font-size: 10px;
+                line-height: 1.6;
+              }
+
+              table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 10px;
+              }
+
+              th, td {
+                border: 1px solid #888;
+                padding: 5px 6px;
+              }
+
+              th {
+                background: #f2dede;
+                color: #7a1c1c;
+                text-align: left;
+              }
+
+              tbody tr:nth-child(even) {
+                background: #fafafa;
+              }
+
+              .firmas {
+                margin-top: 130px;
+                display: flex;
+                justify-content: space-between;
+              }
+
+              .firma {
+                width: 42%;
+                text-align: center;
+                font-size: 10px;
+              }
+
+              .linea {
+                border-top: 1px solid #000;
+                padding-top: 4px;
+                font-weight: bold;
+              }
+
+              .nombre-firma {
+                margin-top: 4px;
+                min-height: 14px;
+              }
+
+              @media print {
+                body {
+                  margin: 0;
+                  padding: 0;
+                }
+              }
+            </style>
+          </head>
+
+          <body>
+            ${contenido}
+            ${contenido}
+          </body>
+        </html>
+      `)
+
+      win.document.close()
+
+      setTimeout(() => {
+        win.focus()
+        win.print()
+        win.close()
+      }, 900)
+
+    } catch (error) {
+      console.error(error)
+      alert('No se pudo imprimir')
     }
+  }
 
-    const isVentaBodega = Number(pedidoActual.id_cliente) === 234
+  const guardarEntrega = async () => {
+    try {
+      const pedidoActual = pedidos.find(p => p.id_pedido === pedidoSeleccionado)
 
-    // 2. Validaciones exclusivas para clientes estándar (NO Venta en Bodega)
-    if (!isVentaBodega) {
-      if (form.otro_chofer) {
-        if (!form.nombre_chofer?.trim() || !form.apellido_paterno?.trim() || !form.apellido_materno?.trim()) {
-          alert('Completa el nombre y apellidos del chofer')
+      if (!pedidoActual) {
+        alert('No se ha seleccionado ningún pedido válido para procesar.')
+        return
+      }
+
+      const isVentaBodega = Number(pedidoActual.id_cliente) === 234
+
+      if (!isVentaBodega) {
+        if (form.otro_chofer) {
+          if (!form.nombre_chofer?.trim() || !form.apellido_paterno?.trim() || !form.apellido_materno?.trim()) {
+            alert('Completa el nombre y apellidos del chofer')
+            return
+          }
+        } else if (!form.id_chofer) {
+          alert('Selecciona un chofer o agrega uno nuevo')
           return
         }
-      } else if (!form.id_chofer) {
-        alert('Selecciona un chofer o agrega uno nuevo')
+
+        if (!form.id_unidad) {
+          alert('Selecciona una unidad')
+          return
+        }
+      }
+
+      if (!form.productos || form.productos.length === 0) {
+        alert('No hay productos en la lista para procesar')
         return
       }
 
-      if (!form.id_unidad) {
-        alert('Selecciona una unidad')
+      const hayDiferencias = form.productos.some(
+        p => Number(p.cantidad_entregada) !== Number(p.cantidad_planeada)
+      )
+
+      if (hayDiferencias && !form.comentario?.trim()) {
+        alert('Hay diferencias entre la cantidad planeada y la entregada. El comentario es obligatorio.')
         return
       }
-    }
 
-    // 3. Validar productos desde form.productos
-    if (!form.productos || form.productos.length === 0) {
-      alert('No hay productos en la lista para procesar')
+      const payload = {
+        id_chofer: isVentaBodega ? null : (form.otro_chofer ? null : Number(form.id_chofer)),
+        id_unidad: isVentaBodega ? null : Number(form.id_unidad),
+        comentario: form.comentario || null,
+        otro_chofer: isVentaBodega ? false : Boolean(form.otro_chofer),
+        nombre_chofer: form.nombre_chofer || null,
+        apellido_paterno: form.apellido_paterno || null,
+        apellido_materno: form.apellido_materno || null,
+        productos: form.productos.map(p => ({
+          id_producto: p.id_producto,
+          cantidad_planeada: Number(p.cantidad_planeada),
+          cantidad_entregada: Number(p.cantidad_entregada)
+        }))
+      }
+
+      const res = await fetch(`${urlLimpia}/pedidos/${pedidoActual.id_pedido}/en-curso`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Error al procesar la salida')
+      }
+
+      alert(
+        isVentaBodega
+          ? 'Venta en bodega procesada y liquidada correctamente.'
+          : 'Salida de almacén procesada correctamente.'
+      )
+
+      setModalPassword(false)
+      setModalEntrega(false)
+      setPedidoSeleccionado(null)
+      cargarPedidos()
+
+    } catch (err) {
+      console.error('Error al guardar entrega:', err)
+      alert(err.message || 'Ocurrió un error al guardar la entrega')
+    }
+  }
+
+  const confirmarConPassword = async () => {
+    if (password !== "JMAemb#1?_") {
+      setErrorPassword("Contraseña incorrecta")
       return
     }
 
-    // 4. Validar comentario si existen diferencias de cantidad
-    const hayDiferencias = form.productos.some(
-      p => Number(p.cantidad_entregada) !== Number(p.cantidad_planeada)
-    )
-
-    if (hayDiferencias && !form.comentario?.trim()) {
-      alert('Hay diferencias entre la cantidad planeada y la entregada. El comentario es obligatorio.')
-      return
-    }
-
-    // 5. Preparar payload para el Backend
-    const payload = {
-      id_chofer: isVentaBodega ? null : (form.otro_chofer ? null : Number(form.id_chofer)),
-      id_unidad: isVentaBodega ? null : Number(form.id_unidad),
-      comentario: form.comentario || null,
-      otro_chofer: isVentaBodega ? false : Boolean(form.otro_chofer),
-      nombre_chofer: form.nombre_chofer || null,
-      apellido_paterno: form.apellido_paterno || null,
-      apellido_materno: form.apellido_materno || null,
-      productos: form.productos.map(p => ({
-        id_producto: p.id_producto,
-        cantidad_planeada: Number(p.cantidad_planeada),
-        cantidad_entregada: Number(p.cantidad_entregada)
-      }))
-    }
-
-    // 6. Enviar petición HTTP usando la URL limpia
-    const res = await fetch(`${urlLimpia}/pedidos/${pedidoActual.id_pedido}/en-curso`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    })
-
-    const data = await res.json()
-
-    if (!res.ok) {
-      throw new Error(data.error || 'Error al procesar la salida')
-    }
-
-    alert(
-      isVentaBodega
-        ? 'Venta en bodega procesada y liquidada correctamente.'
-        : 'Salida de almacén procesada correctamente.'
-    )
-
-    // 7. Cerrar modales y recargar lista de pedidos
-    setModalPassword(false)
-    setModalEntrega(false)
-    setPedidoSeleccionado(null)
-    cargarPedidos()
-
-  } catch (err) {
-    console.error('Error al guardar entrega:', err)
-    alert(err.message || 'Ocurrió un error al guardar la entrega')
-  }
-}
-  
-
-const confirmarConPassword = async () => {
-  if (password !== "JMAemb#1?_") {
-    setErrorPassword("Contraseña incorrecta")
-    return
+    setErrorPassword("")
+    await guardarEntrega()
   }
 
-  setErrorPassword("")
-
-  // PRIMERO GUARDA
-  await guardarEntrega()
-}
-  
   const abrirCancelar = (id) => {
     setPedidoSeleccionado(id)
     setComentarioCancelacion('')
@@ -1274,171 +1235,170 @@ const confirmarConPassword = async () => {
     cargarPedidos()
   }
 
- const abrirProgramar = async (id) => {
-  const res = await fetch(`${urlLimpia}/pedidos/${id}/detalle`)
-  const data = await res.json()
-
-  const ch = await fetch(`${urlLimpia}/choferes`)
-  const chData = await ch.json()
-
-  const un = await fetch(`${urlLimpia}/unidades`)
-  const unData = await un.json()
-
-  setChoferes(chData)
-  setUnidades(unData)
-
-  setPedidoSeleccionado(id)
-
-  setProductosProgramar(
-    data.map(p => ({
-      id_producto: p.id_producto,
-      nombre: p.nombre,
-      cantidad_pedida: Number(p.cantidad_pedida || p.cantidad || 0),
-      cantidad_planeada: Number(p.cantidad_planeada || p.cantidad_pedida || p.cantidad || 0)
-    }))
-  )
-
- setForm({
-  id_chofer: '',
-  id_unidad: '',
-  comentario: '',
-  otro_chofer: false,
-  nombre_chofer: '',
-  apellido_paterno: '',
-  apellido_materno: '',
-  productos: []
-})
-   
-  setFechaProgramada('')
-  setComentarioProgramacion('')
-  setModalProgramar(true)
-}
-
-
-  const abrirModificar = async (id) => {
-  try {
+  const abrirProgramar = async (id) => {
     const res = await fetch(`${urlLimpia}/pedidos/${id}/detalle`)
     const data = await res.json()
 
-    setPedidoModificar(id)
+    const ch = await fetch(`${urlLimpia}/choferes`)
+    const chData = await ch.json()
 
-    setProductosModificar(
+    const un = await fetch(`${urlLimpia}/unidades`)
+    const unData = await un.json()
+
+    setChoferes(chData)
+    setUnidades(unData)
+
+    setPedidoSeleccionado(id)
+
+    setProductosProgramar(
       data.map(p => ({
         id_producto: p.id_producto,
         nombre: p.nombre,
-        cantidad: Number(
-          p.cantidad_pedida ??
-          p.cantidad ??
-          0
-        ),
-        precio_unitario: Number(
-          p.precio_unitario ??
-          p.precio ??
-          0
-        )
+        cantidad_pedida: Number(p.cantidad_pedida || p.cantidad || 0),
+        cantidad_planeada: Number(p.cantidad_planeada || p.cantidad_pedida || p.cantidad || 0)
       }))
     )
 
-    setMotivoModificacion('')
-    setPasswordModificacion('')
-    setModalModificar(true)
-
-  } catch (error) {
-    console.error(error)
-    alert('Error al cargar pedido')
-  }
-}
-  
-const programarPedido = async () => {
-  if (!fechaProgramada) {
-    return alert("Selecciona una fecha")
-  }
-
-  const hayDiferencias = productosProgramar.some(
-    p => Number(p.cantidad_planeada) !== Number(p.cantidad_pedida)
-  )
-
-  if (hayDiferencias && !comentarioProgramacion.trim()) {
-    return alert("Debes indicar la razón del faltante")
-  }
-
-  if (!form.id_chofer) {
-  return alert("Selecciona chofer")
-  }
-
-  if (!form.id_unidad) {
-  return alert("Selecciona unidad")
-  }
-
-  
-  const res = await fetch(`${urlLimpia}/pedidos/${pedidoSeleccionado}/programar`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-    fecha_programada: fechaProgramada,
-    comentario: comentarioProgramacion,
-    id_chofer: form.id_chofer,
-    id_unidad: form.id_unidad,
-    comentario_ruta: form.comentario,
-    productos: productosProgramar
+    setForm({
+      id_chofer: '',
+      id_unidad: '',
+      comentario: '',
+      otro_chofer: false,
+      nombre_chofer: '',
+      apellido_paterno: '',
+      apellido_materno: '',
+      productos: []
     })
-  })
 
-  if (!res.ok) {
-    const err = await res.json()
-    return alert(err.error)
+    setFechaProgramada('')
+    setComentarioProgramacion('')
+    setModalProgramar(true)
   }
 
-  setModalProgramar(false)
-  setFechaProgramada('')
-  setComentarioProgramacion('')
-  setProductosProgramar([])
-  cargarPedidos()
-}
+  const abrirModificar = async (id) => {
+    try {
+      const res = await fetch(`${urlLimpia}/pedidos/${id}/detalle`)
+      const data = await res.json()
+
+      setPedidoModificar(id)
+
+      setProductosModificar(
+        data.map(p => ({
+          id_producto: p.id_producto,
+          nombre: p.nombre,
+          cantidad: Number(
+            p.cantidad_pedida ??
+            p.cantidad ??
+            0
+          ),
+          precio_unitario: Number(
+            p.precio_unitario ??
+            p.precio ??
+            0
+          )
+        }))
+      )
+
+      setMotivoModificacion('')
+      setPasswordModificacion('')
+      setModalModificar(true)
+
+    } catch (error) {
+      console.error(error)
+      alert('Error al cargar pedido')
+    }
+  }
+
+  const programarPedido = async () => {
+    if (!fechaProgramada) {
+      return alert("Selecciona una fecha")
+    }
+
+    const hayDiferencias = productosProgramar.some(
+      p => Number(p.cantidad_planeada) !== Number(p.cantidad_pedida)
+    )
+
+    if (hayDiferencias && !comentarioProgramacion.trim()) {
+      return alert("Debes indicar la razón del faltante")
+    }
+
+    if (!form.id_chofer) {
+      return alert("Selecciona chofer")
+    }
+
+    if (!form.id_unidad) {
+      return alert("Selecciona unidad")
+    }
+
+    const res = await fetch(`${urlLimpia}/pedidos/${pedidoSeleccionado}/programar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fecha_programada: fechaProgramada,
+        comentario: comentarioProgramacion,
+        id_chofer: form.id_chofer,
+        id_unidad: form.id_unidad,
+        comentario_ruta: form.comentario,
+        productos: productosProgramar
+      })
+    })
+
+    if (!res.ok) {
+      const err = await res.json()
+      return alert(err.error)
+    }
+
+    setModalProgramar(false)
+    setFechaProgramada('')
+    setComentarioProgramacion('')
+    setProductosProgramar([])
+    cargarPedidos()
+  }
 
   const guardarModificacion = async () => {
-
-  if (!motivoModificacion.trim()) {
-    return alert('Debes capturar el motivo')
-  }
-
-  if (!passwordModificacion.trim()) {
-    return alert('Debes capturar la contraseña')
-  }
-
-  const res = await fetch(
-    `${urlLimpia}/pedidos/modificar`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        id_pedido: pedidoModificar,
-        password: passwordModificacion,
-        motivo: motivoModificacion,
-        usuario: 'ERP',
-        productos: productosModificar
-      })
+    if (!motivoModificacion.trim()) {
+      return alert('Debes capturar el motivo')
     }
-  )
 
-  const data = await res.json()
+    if (!passwordModificacion.trim()) {
+      return alert('Debes capturar la contraseña')
+    }
 
-  if (!res.ok) {
-    return alert(data.error)
+    const res = await fetch(
+      `${urlLimpia}/pedidos/modificar`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          id_pedido: pedidoModificar,
+          password: passwordModificacion,
+          motivo: motivoModificacion,
+          usuario: 'ERP',
+          productos: productosModificar
+        })
+      }
+    )
+
+    const data = await res.json()
+
+    if (!res.ok) {
+      return alert(data.error)
+    }
+
+    alert('Pedido modificado correctamente')
+
+    setModalModificar(false)
+
+    cargarPedidos()
   }
 
-  alert('Pedido modificado correctamente')
+  // En teléfono se muestra todo siempre visible (sin ocultar); en tablet y compu se respeta el estado ocultarYaPagados
+  const estaOcultoEnEscritorioOTablet = !esTelefono && ocultarYaPagados
 
-  setModalModificar(false)
-
- cargarPedidos()
-  }
-
-return (
+  return (
     <div style={styles.page}>
-   
       <div style={styles.header}>
         <button
           style={styles.cancel}
@@ -1535,18 +1495,28 @@ return (
         </div>
       </div>
 
-      {/* 🟢 COLUMNAS DE PEDIDOS + MENÚ LATERAL DESLIZABLE YA PAGADOS */}
+      {/* 🟢 COLUMNAS DE PEDIDOS + PEDIDOS YA PAGADOS */}
       <div
         style={{
           ...styles.mainWorkspace,
-          flexDirection: esTelefono ? 'column' : 'row',
-          overflowX: 'hidden'
+          ...(esTelefono
+            ? {
+                flexDirection: 'column',
+                overflowX: 'visible'
+              }
+            : {})
         }}
       >
         <div
           style={{
             ...styles.columnas,
-            width: esTelefono ? '100%' : undefined
+            ...(esTelefono
+              ? {
+                  width: '100%',
+                  minWidth: '100%',
+                  flex: 'none'
+                }
+              : {})
           }}
         >
           {Object.entries(pedidosPorRuta).length === 0 && (
@@ -1573,41 +1543,37 @@ return (
                 {lista.map(p => {
                   const dias = calcularDias(p.fecha)
                   const alerta = dias > 7
-                  
+
                   return (
                     <div key={p.id_pedido} style={{
                       ...styles.tarjeta,
                       backgroundColor: alerta ? '#ffe5e5' : '#fff'
                     }}>
-                      
-                    <input 
-                    type="checkbox" 
-                    checked={pedidosSeleccionados.includes(p.id_pedido)} 
-                    onChange={() => togglePedido(p.id_pedido)} 
-                    disabled={(() => {
-                    const isVentaBodega = Number(p.id_cliente) === 234 || Number(p.cliente_id) === 234;
-                    const estado = (p.estado || '').toLowerCase();
+                      <input 
+                        type="checkbox" 
+                        checked={pedidosSeleccionados.includes(p.id_pedido)} 
+                        onChange={() => togglePedido(p.id_pedido)} 
+                        disabled={(() => {
+                          const isVentaBodega = Number(p.id_cliente) === 234 || Number(p.cliente_id) === 234
+                          const estado = (p.estado || '').toLowerCase()
 
-                     // 1. Venta en Bodega: SOLO se permite 'pagado'
-                    if (isVentaBodega) {
-                    return estado !== 'pagado';
-                    } 
-                    // 2. Pedidos Normales: Se permite 'en_ruta' (o 'en ruta'), 'pendiente' y 'programado'
-                    else {
-                    return !['en_ruta', 'en ruta', 'pendiente', 'programado'].includes(estado);
-                    }
-                    })()} 
-                    />
-                      
+                          if (isVentaBodega) {
+                            return estado !== 'pagado'
+                          } else {
+                            return !['en_ruta', 'en ruta', 'pendiente', 'programado'].includes(estado)
+                          }
+                        })()} 
+                      />
+
                       <strong>ID:</strong> {p.id_pedido} <br />
                       <strong>Cliente:</strong> {p.cliente} <br />
                       <strong>Tienda:</strong> {p.nombre_tienda || '-'} <br />
                       <strong>Municipio:</strong> {p.municipio || 'Sin municipio'} <br />
                       <strong>Fecha:</strong> {p.fecha ? new Date(p.fecha).toLocaleDateString() : '-'} <br />
                       {p.fecha_programada && (
-                     <>
-                     <strong>Programado:</strong> {new Date(p.fecha_programada).toLocaleDateString()} <br />
-                     </>
+                        <>
+                          <strong>Programado:</strong> {new Date(p.fecha_programada).toLocaleDateString()} <br />
+                        </>
                       )}
                       <strong>Días:</strong> {dias} <br />
 
@@ -1625,39 +1591,39 @@ return (
                         </button>
 
                         <button
-                        style={{ ...styles.button, backgroundColor: '#f39c12', color: '#fff' }}
-                        disabled={!['pendiente', 'programado'].includes(p.estado)}
-                        onClick={() => abrirProgramar(p.id_pedido)}
+                          style={{ ...styles.button, backgroundColor: '#f39c12', color: '#fff' }}
+                          disabled={!['pendiente', 'programado'].includes(p.estado)}
+                          onClick={() => abrirProgramar(p.id_pedido)}
                         >
-                        Planear envio
+                          Planear envio
                         </button>
 
                         <button
-                        style={{
-                        ...styles.button,
-                        backgroundColor: '#2980b9',
-                        color: '#fff'
-                        }}
-                       disabled={!['pendiente', 'programado'].includes(p.estado)}
-                       onClick={() => abrirModificar(p.id_pedido)}
-                       >
-                       Modificar pedido
-                       </button>
-                        
+                          style={{
+                            ...styles.button,
+                            backgroundColor: '#2980b9',
+                            color: '#fff'
+                          }}
+                          disabled={!['pendiente', 'programado'].includes(p.estado)}
+                          onClick={() => abrirModificar(p.id_pedido)}
+                        >
+                          Modificar pedido
+                        </button>
+
                         <button
                           style={{ ...styles.button, ...styles.secondary }}
-                         disabled={!['pendiente', 'programado'].includes(p.estado)}
+                          disabled={!['pendiente', 'programado'].includes(p.estado)}
                           onClick={() => abrirCancelar(p.id_pedido)}
                         >
                           Cancelar
                         </button>
 
                         <button
-                        style={{ ...styles.button, backgroundColor: '#2c3e50', color: '#fff' }}
-                        disabled={p.estado !== 'en_ruta'}
-                        onClick={() => imprimirPedido(p)}
+                          style={{ ...styles.button, backgroundColor: '#2c3e50', color: '#fff' }}
+                          disabled={p.estado !== 'en_ruta'}
+                          onClick={() => imprimirPedido(p)}
                         >
-                        Imprimir
+                          Imprimir
                         </button>
                       </div>
                     </div>
@@ -1667,7 +1633,7 @@ return (
             ))}
         </div>
 
-        {/* 🌸 MENÚ LATERAL DESLIZABLE A LA IZQUIERDA: PEDIDOS YA PAGADOS */}
+        {/* 🌸 PANEL PEDIDOS YA PAGADOS: DESLIZABLE EN TABLET/PC, SIEMPRE VISIBLE EN TELÉFONO */}
         <aside
           style={{
             ...styles.barraLateralYaPagado,
@@ -1675,25 +1641,27 @@ return (
               ? {
                   width: '100%',
                   minWidth: 0,
-                  maxWidth: '100%'
+                  maxWidth: '100%',
+                  transform: 'none',
+                  opacity: 1,
+                  pointerEvents: 'auto'
                 }
-              : {}),
-            ...(ocultarYaPagados
-              ? {
-                  transform: 'translateX(-115%)',
-                  opacity: 0,
-                  width: 0,
-                  minWidth: 0,
-                  maxWidth: 0,
-                  padding: 0,
-                  border: 'none',
-                  overflow: 'hidden',
-                  pointerEvents: 'none'
-                }
-              : {
-                  transform: 'translateX(0)',
-                  opacity: 1
-                })
+              : estaOcultoEnEscritorioOTablet
+                ? {
+                    transform: 'translateX(-115%)',
+                    opacity: 0,
+                    width: 0,
+                    minWidth: 0,
+                    maxWidth: 0,
+                    padding: 0,
+                    border: 'none',
+                    overflow: 'hidden',
+                    pointerEvents: 'none'
+                  }
+                : {
+                    transform: 'translateX(0)',
+                    opacity: 1
+                  })
           }}
         >
           <div
@@ -1705,24 +1673,26 @@ return (
               gap: '8px'
             }}
           >
-            <button
-              type="button"
-              onClick={() => setOcultarYaPagados(true)}
-              title="Deslizar y ocultar hacia la izquierda"
-              style={{
-                background: '#ffb8d6',
-                color: '#7a1c4b',
-                border: '1px solid #e58eb4',
-                borderRadius: '6px',
-                padding: '5px 9px',
-                fontSize: '12px',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                flexShrink: 0
-              }}
-            >
-              ◀ Ocultar
-            </button>
+            {!esTelefono && (
+              <button
+                type="button"
+                onClick={() => setOcultarYaPagados(true)}
+                title="Deslizar y ocultar hacia la izquierda"
+                style={{
+                  background: '#ffb8d6',
+                  color: '#7a1c4b',
+                  border: '1px solid #e58eb4',
+                  borderRadius: '6px',
+                  padding: '5px 9px',
+                  fontSize: '12px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                  flexShrink: 0
+                }}
+              >
+                ◀ Ocultar
+              </button>
+            )}
 
             <h3 style={{ textAlign: 'center', margin: 0, flex: 1, color: '#7a1c4b' }}>
               Pedidos Ya Pagados
@@ -1798,15 +1768,15 @@ return (
         </aside>
       </div>
 
-      {/* Pestaña fija en la esquina superior izquierda cuando el menú lateral está deslizado/oculto */}
-      {ocultarYaPagados && (
+      {/* Pestaña fija en la esquina superior izquierda solo en tablet/PC cuando el menú lateral está oculto */}
+      {estaOcultoEnEscritorioOTablet && (
         <button
           type="button"
           onClick={() => setOcultarYaPagados(false)}
           title="Abrir menú lateral de Pedidos Ya Pagados"
           style={{
             position: 'fixed',
-            top: esTelefono ? '14px' : '110px',
+            top: '110px',
             left: '0px',
             zIndex: 30,
             background: '#ffb8d6',
@@ -1826,194 +1796,190 @@ return (
       )}
 
       {modalEntrega && (
-  <div
-    style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: 'rgba(0,0,0,0.5)',
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center'
-    }}
-  >
-    <div
-      style={{
-        background: '#fff',
-        padding: 20,
-        width: 600,
-        borderRadius: 10,
-        maxHeight: '90vh',
-        overflowY: 'auto'
-      }}
-    >
-      <h3 style={styles.title}>Preparar entrega</h3>
-
-      {form.productos.map((p, i) => (
-        <div key={i} style={{ marginBottom: 15 }}>
-          <strong>{p.nombre}</strong>
-          <br />
-          Planeado: {p.cantidad_planeada}
-
-          <input
-            type="number"
-            min="0"
-            style={styles.field}
-            value={p.cantidad_entregada}
-            onChange={e => {
-              let valor = Number(e.target.value)
-              if (valor < 0) valor = 0
-
-              const copia = [...form.productos]
-              copia[i].cantidad_entregada = valor
-
-              setForm({ ...form, productos: copia })
-            }}
-          />
-        </div>
-      ))}
-
-      {/* CHOFER */}
-      <div style={{ marginBottom: 10 }}>
-        <strong>Chofer</strong>{' '}
-        <button
-          type="button"
-          style={{ ...styles.button, ...styles.secondary }}
-          onClick={() => setEditarChofer(true)}
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0,0,0,0.5)',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center'
+          }}
         >
-          ✏️
-        </button>
-      </div>
+          <div
+            style={{
+              background: '#fff',
+              padding: 20,
+              width: 600,
+              borderRadius: 10,
+              maxHeight: '90vh',
+              overflowY: 'auto'
+            }}
+          >
+            <h3 style={styles.title}>Preparar entrega</h3>
 
-      <select
-        style={{ ...styles.field, width: '100%' }}
-        disabled={!editarChofer}
-        value={form.id_chofer}
-        onChange={e => {
-          const value = e.target.value
+            {form.productos.map((p, i) => (
+              <div key={i} style={{ marginBottom: 15 }}>
+                <strong>{p.nombre}</strong>
+                <br />
+                Planeado: {p.cantidad_planeada}
 
-          if (!window.confirm('¿Cambiar chofer programado?')) return
+                <input
+                  type="number"
+                  min="0"
+                  style={styles.field}
+                  value={p.cantidad_entregada}
+                  onChange={e => {
+                    let valor = Number(e.target.value)
+                    if (valor < 0) valor = 0
 
-          if (value === 'otro') {
-            setForm({
-              ...form,
-              id_chofer: '',
-              otro_chofer: true
-            })
-          } else {
-            setForm({
-              ...form,
-              id_chofer: value,
-              otro_chofer: false
-            })
-          }
-        }}
-      >
-        <option value="">Selecciona chofer</option>
+                    const copia = [...form.productos]
+                    copia[i].cantidad_entregada = valor
 
-        {choferes.map(c => (
-          <option key={c.id_chofer} value={c.id_chofer}>
-            {c.nombre}
-          </option>
-        ))}
+                    setForm({ ...form, productos: copia })
+                  }}
+                />
+              </div>
+            ))}
 
-        <option value="otro">Otro</option>
-      </select>
+            <div style={{ marginBottom: 10 }}>
+              <strong>Chofer</strong>{' '}
+              <button
+                type="button"
+                style={{ ...styles.button, ...styles.secondary }}
+                onClick={() => setEditarChofer(true)}
+              >
+                ✏️
+              </button>
+            </div>
 
-      {form.otro_chofer && (
-        <div>
-          <input
-            style={{ ...styles.field, width: '100%' }}
-            placeholder="Nombre"
-            onChange={e =>
-              setForm({ ...form, nombre_chofer: e.target.value })
-            }
-          />
+            <select
+              style={{ ...styles.field, width: '100%' }}
+              disabled={!editarChofer}
+              value={form.id_chofer}
+              onChange={e => {
+                const value = e.target.value
 
-          <input
-            style={{ ...styles.field, width: '100%' }}
-            placeholder="Apellido paterno"
-            onChange={e =>
-              setForm({ ...form, apellido_paterno: e.target.value })
-            }
-          />
+                if (!window.confirm('¿Cambiar chofer programado?')) return
 
-          <input
-            style={{ ...styles.field, width: '100%' }}
-            placeholder="Apellido materno"
-            onChange={e =>
-              setForm({ ...form, apellido_materno: e.target.value })
-            }
-          />
+                if (value === 'otro') {
+                  setForm({
+                    ...form,
+                    id_chofer: '',
+                    otro_chofer: true
+                  })
+                } else {
+                  setForm({
+                    ...form,
+                    id_chofer: value,
+                    otro_chofer: false
+                  })
+                }
+              }}
+            >
+              <option value="">Selecciona chofer</option>
+
+              {choferes.map(c => (
+                <option key={c.id_chofer} value={c.id_chofer}>
+                  {c.nombre}
+                </option>
+              ))}
+
+              <option value="otro">Otro</option>
+            </select>
+
+            {form.otro_chofer && (
+              <div>
+                <input
+                  style={{ ...styles.field, width: '100%' }}
+                  placeholder="Nombre"
+                  onChange={e =>
+                    setForm({ ...form, nombre_chofer: e.target.value })
+                  }
+                />
+
+                <input
+                  style={{ ...styles.field, width: '100%' }}
+                  placeholder="Apellido paterno"
+                  onChange={e =>
+                    setForm({ ...form, apellido_paterno: e.target.value })
+                  }
+                />
+
+                <input
+                  style={{ ...styles.field, width: '100%' }}
+                  placeholder="Apellido materno"
+                  onChange={e =>
+                    setForm({ ...form, apellido_materno: e.target.value })
+                  }
+                />
+              </div>
+            )}
+
+            <div style={{ marginBottom: 10 }}>
+              <strong>Unidad</strong>{' '}
+              <button
+                type="button"
+                style={{ ...styles.button, ...styles.secondary }}
+                onClick={() => setEditarUnidad(true)}
+              >
+                ✏️
+              </button>
+            </div>
+
+            <select
+              style={{ ...styles.field, width: '100%' }}
+              disabled={!editarUnidad}
+              value={form.id_unidad}
+              onChange={e => {
+                if (!window.confirm('¿Cambiar unidad programada?')) return
+
+                setForm({
+                  ...form,
+                  id_unidad: e.target.value
+                })
+              }}
+            >
+              <option value="">Selecciona unidad</option>
+
+              {unidades.map(u => (
+                <option key={u.id_unidad} value={u.id_unidad}>
+                  {u.nombre}
+                </option>
+              ))}
+            </select>
+
+            <textarea
+              style={{ ...styles.field, width: '100%', height: 80 }}
+              placeholder="Comentario"
+              value={form.comentario}
+              onChange={e =>
+                setForm({ ...form, comentario: e.target.value })
+              }
+            />
+
+            <div style={{ textAlign: 'right', marginTop: 10 }}>
+              <button
+                style={{ ...styles.button, ...styles.secondary }}
+                onClick={() => setModalEntrega(false)}
+              >
+                Cerrar
+              </button>
+
+              <button
+                style={{ ...styles.button, ...styles.primary }}
+                onClick={() => setModalPassword(true)}
+              >
+                Guardar
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
-      {/* UNIDAD */}
-      <div style={{ marginBottom: 10 }}>
-        <strong>Unidad</strong>{' '}
-        <button
-          type="button"
-          style={{ ...styles.button, ...styles.secondary }}
-          onClick={() => setEditarUnidad(true)}
-        >
-          ✏️
-        </button>
-      </div>
-
-      <select
-        style={{ ...styles.field, width: '100%' }}
-        disabled={!editarUnidad}
-        value={form.id_unidad}
-        onChange={e => {
-          if (!window.confirm('¿Cambiar unidad programada?')) return
-
-          setForm({
-            ...form,
-            id_unidad: e.target.value
-          })
-        }}
-      >
-        <option value="">Selecciona unidad</option>
-
-        {unidades.map(u => (
-          <option key={u.id_unidad} value={u.id_unidad}>
-            {u.nombre}
-          </option>
-        ))}
-      </select>
-
-      {/* COMENTARIO */}
-      <textarea
-        style={{ ...styles.field, width: '100%', height: 80 }}
-        placeholder="Comentario"
-        value={form.comentario}
-        onChange={e =>
-          setForm({ ...form, comentario: e.target.value })
-        }
-      />
-
-      <div style={{ textAlign: 'right', marginTop: 10 }}>
-        <button
-          style={{ ...styles.button, ...styles.secondary }}
-          onClick={() => setModalEntrega(false)}
-        >
-          Cerrar
-        </button>
-
-        <button
-          style={{ ...styles.button, ...styles.primary }}
-          onClick={() => setModalPassword(true)}
-        >
-          Guardar
-        </button>
-      </div>
-    </div>
-  </div>
-)}
-
-      {/* 🔥 MODAL CANCELAR COMPLETO */}
       {modalCancelar && (
         <div style={{
           position:'fixed', top:0,left:0,right:0,bottom:0,
@@ -2040,437 +2006,434 @@ return (
           </div>
         </div>
       )}
-      {/* 🔐 MODAL PASSWORD */}
-{modalPassword && (
-  <div style={{
-    position:'fixed', top:0,left:0,right:0,bottom:0,
-    background:'rgba(0,0,0,0.5)',
-    display:'flex', justifyContent:'center', alignItems:'center'
-  }}>
-    <div style={{ background:'#fff', padding:25, width:400, borderRadius:10 }}>
-      
-      <h3 style={{ ...styles.title, textAlign:'center' }}>
-        🔐 Autorización requerida
-      </h3>
 
-      <p style={{ textAlign:'center', marginBottom:10 }}>
-        <strong>Joshua Mendez Alvarez</strong>
-      </p>
+      {modalPassword && (
+        <div style={{
+          position:'fixed', top:0,left:0,right:0,bottom:0,
+          background:'rgba(0,0,0,0.5)',
+          display:'flex', justifyContent:'center', alignItems:'center'
+        }}>
+          <div style={{ background:'#fff', padding:25, width:400, borderRadius:10 }}>
+            <h3 style={{ ...styles.title, textAlign:'center' }}>
+              🔐 Autorización requerida
+            </h3>
 
-      <p style={{ textAlign:'center', fontSize:13, color:'#555' }}>
-        Solo el supervisor de embarque puede autorizar este envío
-      </p>
+            <p style={{ textAlign:'center', marginBottom:10 }}>
+              <strong>Joshua Mendez Alvarez</strong>
+            </p>
 
-      <p style={{ textAlign:'center', marginTop:15 }}>
-        ¿Seguro que deseas enviar este pedido a ruta?
-      </p>
+            <p style={{ textAlign:'center', fontSize:13, color:'#555' }}>
+              Solo el supervisor de embarque puede autorizar este envío
+            </p>
 
-      <input
-        type="password"
-        placeholder="Ingresa contraseña"
-        value={password}
-        onChange={e => setPassword(e.target.value)}
-        style={{ ...styles.field, width:'100%' }}
-      />
+            <p style={{ textAlign:'center', marginTop:15 }}>
+              ¿Seguro que deseas enviar este pedido a ruta?
+            </p>
 
-      {errorPassword && (
-        <p style={{ color:'red', fontSize:12 }}>
-          {errorPassword}
-        </p>
-      )}
+            <input
+              type="password"
+              placeholder="Ingresa contraseña"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              style={{ ...styles.field, width:'100%' }}
+            />
 
-      <div style={{ marginTop:15, textAlign:'right' }}>
-        <button
-          style={{ ...styles.button, ...styles.secondary }}
-          onClick={() => setModalPassword(false)}
-        >
-          Cancelar
-        </button>
+            {errorPassword && (
+              <p style={{ color:'red', fontSize:12 }}>
+                {errorPassword}
+              </p>
+            )}
 
-        <button
-          style={{ ...styles.button, ...styles.primary }}
-          onClick={confirmarConPassword}
-        >
-          Autorizar y guardar
-        </button>
-      </div>
-    </div>
-  </div>
-)}
-   {/* 🔥 MODAL PROGRAMAR */}
-{/* 🔥 MODAL PROGRAMAR */}
-{modalProgramar && (
-  <div
-    style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: 'rgba(0,0,0,0.5)',
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center'
-    }}
-  >
-    <div
-      style={{
-        background: '#fff',
-        padding: 20,
-        width: 500,
-        borderRadius: 10,
-        maxHeight: '90vh',
-        overflowY: 'auto'
-      }}
-    >
-      <h3 style={styles.title}>Programar pedido</h3>
+            <div style={{ marginTop:15, textAlign:'right' }}>
+              <button
+                style={{ ...styles.button, ...styles.secondary }}
+                onClick={() => setModalPassword(false)}
+              >
+                Cancelar
+              </button>
 
-      <div
-        style={{
-          background: '#fff3cd',
-          color: '#856404',
-          padding: '10px',
-          borderRadius: '8px',
-          marginBottom: '15px',
-          fontSize: '14px'
-        }}
-      >
-        Captura las cantidades para producción. Si no se cumple lo acordado,
-        indica la razón.
-      </div>
-
-      <input
-        type="date"
-        style={{ ...styles.field, width: '100%' }}
-        value={fechaProgramada}
-        onChange={e => setFechaProgramada(e.target.value)}
-      />
-
-      <select
-  style={{ ...styles.field, width:'100%' }}
-  value={form.id_chofer}
-  onChange={e => setForm({...form,id_chofer:e.target.value})}
->
-  <option value="">Selecciona chofer</option>
-  {choferes.map(c => (
-    <option key={c.id_chofer} value={c.id_chofer}>
-      {c.nombre}
-    </option>
-  ))}
-</select>
-
-<select
-  style={{ ...styles.field, width:'100%' }}
-  value={form.id_unidad}
-  onChange={e => setForm({...form,id_unidad:e.target.value})}
->
-  <option value="">Selecciona unidad</option>
-  {unidades.map(u => (
-    <option key={u.id_unidad} value={u.id_unidad}>
-      {u.nombre}
-    </option>
-  ))}
-</select>
-
-<textarea
-  style={{ ...styles.field, width:'100%', height:80 }}
-  placeholder="Comentario logística"
-  value={form.comentario}
-  onChange={e => setForm({...form,comentario:e.target.value})}
-/>
-      {productosProgramar.map((p, i) => (
-        <div key={i} style={{ marginBottom: 15 }}>
-          <strong>{p.nombre}</strong>
-          {
-           p.cantidad === 0 &&
-          (
-          <span
-          style={{
-          color:'red',
-          marginLeft:10
-          }}
-         >
-         ELIMINADO
-         </span>
-         )
-        }
-          <br />
-          Pedido: {p.cantidad_pedida}
-
-          <input
-            type="number"
-            min="0"
-            style={{ ...styles.field, width: '100%' }}
-            value={p.cantidad_planeada}
-            
-             onChange={e => {
-             let valor = Number(e.target.value)
-             if (valor < 0) valor = 0
-             const copia = [...productosProgramar]
-             copia[i].cantidad_planeada = valor
-             setProductosProgramar(copia)
-             }}
-          />
+              <button
+                style={{ ...styles.button, ...styles.primary }}
+                onClick={confirmarConPassword}
+              >
+                Autorizar y guardar
+              </button>
+            </div>
+          </div>
         </div>
-      ))}
-
-      {productosProgramar.some(
-        p => Number(p.cantidad_planeada) !== Number(p.cantidad_pedida)
-      ) && (
-        <textarea
-          style={{ ...styles.field, width: '100%', height: 90 }}
-          placeholder="Razón si no se cumple cantidad completa"
-          value={comentarioProgramacion}
-          onChange={e => setComentarioProgramacion(e.target.value)}
-        />
       )}
 
-      <div style={{ textAlign: 'right', marginTop: 10 }}>
-        <button
-          style={{ ...styles.button, ...styles.secondary }}
-          onClick={() => setModalProgramar(false)}
+      {modalProgramar && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0,0,0,0.5)',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center'
+          }}
         >
-          Cancelar
-        </button>
+          <div
+            style={{
+              background: '#fff',
+              padding: 20,
+              width: 500,
+              borderRadius: 10,
+              maxHeight: '90vh',
+              overflowY: 'auto'
+            }}
+          >
+            <h3 style={styles.title}>Programar pedido</h3>
 
-        <button
-          style={{ ...styles.button, ...styles.primary }}
-          onClick={programarPedido}
-        >
-          Guardar
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+            <div
+              style={{
+                background: '#fff3cd',
+                color: '#856404',
+                padding: '10px',
+                borderRadius: '8px',
+                marginBottom: '15px',
+                fontSize: '14px'
+              }}
+            >
+              Captura las cantidades para producción. Si no se cumple lo acordado,
+              indica la razón.
+            </div>
+
+            <input
+              type="date"
+              style={{ ...styles.field, width: '100%' }}
+              value={fechaProgramada}
+              onChange={e => setFechaProgramada(e.target.value)}
+            />
+
+            <select
+              style={{ ...styles.field, width:'100%' }}
+              value={form.id_chofer}
+              onChange={e => setForm({...form,id_chofer:e.target.value})}
+            >
+              <option value="">Selecciona chofer</option>
+              {choferes.map(c => (
+                <option key={c.id_chofer} value={c.id_chofer}>
+                  {c.nombre}
+                </option>
+              ))}
+            </select>
+
+            <select
+              style={{ ...styles.field, width:'100%' }}
+              value={form.id_unidad}
+              onChange={e => setForm({...form,id_unidad:e.target.value})}
+            >
+              <option value="">Selecciona unidad</option>
+              {unidades.map(u => (
+                <option key={u.id_unidad} value={u.id_unidad}>
+                  {u.nombre}
+                </option>
+              ))}
+            </select>
+
+            <textarea
+              style={{ ...styles.field, width:'100%', height:80 }}
+              placeholder="Comentario logística"
+              value={form.comentario}
+              onChange={e => setForm({...form,comentario:e.target.value})}
+            />
+
+            {productosProgramar.map((p, i) => (
+              <div key={i} style={{ marginBottom: 15 }}>
+                <strong>{p.nombre}</strong>
+                {
+                  p.cantidad === 0 &&
+                  (
+                    <span
+                      style={{
+                        color:'red',
+                        marginLeft:10
+                      }}
+                    >
+                      ELIMINADO
+                    </span>
+                  )
+                }
+                <br />
+                Pedido: {p.cantidad_pedida}
+
+                <input
+                  type="number"
+                  min="0"
+                  style={{ ...styles.field, width: '100%' }}
+                  value={p.cantidad_planeada}
+                  onChange={e => {
+                    let valor = Number(e.target.value)
+                    if (valor < 0) valor = 0
+                    const copia = [...productosProgramar]
+                    copia[i].cantidad_planeada = valor
+                    setProductosProgramar(copia)
+                  }}
+                />
+              </div>
+            ))}
+
+            {productosProgramar.some(
+              p => Number(p.cantidad_planeada) !== Number(p.cantidad_pedida)
+            ) && (
+              <textarea
+                style={{ ...styles.field, width: '100%', height: 90 }}
+                placeholder="Razón si no se cumple cantidad completa"
+                value={comentarioProgramacion}
+                onChange={e => setComentarioProgramacion(e.target.value)}
+              />
+            )}
+
+            <div style={{ textAlign: 'right', marginTop: 10 }}>
+              <button
+                style={{ ...styles.button, ...styles.secondary }}
+                onClick={() => setModalProgramar(false)}
+              >
+                Cancelar
+              </button>
+
+              <button
+                style={{ ...styles.button, ...styles.primary }}
+                onClick={programarPedido}
+              >
+                Guardar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {modalModificar && (
-  <div
-    style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: 'rgba(0,0,0,0.5)',
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center'
-    }}
-  >
-    <div
-      style={{
-        background: '#fff',
-        padding: 20,
-        width: 700,
-        borderRadius: 10,
-        maxHeight: '90vh',
-        overflowY: 'auto'
-      }}
-    >
-      <h3 style={styles.title}>
-        Modificar pedido #{pedidoModificar}
-      </h3>
-
-      <hr />
-
-      <h4>Agregar producto</h4>
-
-      <input
-      type="text"
-      placeholder="Buscar producto"
-      value={busquedaProducto}
-      onChange={e => setBusquedaProducto(e.target.value)}
-      style={{
-      ...styles.field,
-      width:'100%'
-     }}
-    />
-
-      {busquedaProducto.trim() !== '' &&
-  catalogoProductos
-    .filter(p =>
-      p.nombre
-        .toLowerCase()
-        .includes(busquedaProducto.toLowerCase())
-    )
-    .slice(0, 10)
-    .map(prod => (
-      <div
-        key={prod.id_producto}
-        style={{
-          border:'1px solid #ddd',
-          padding:10,
-          marginBottom:5,
-          cursor:'pointer'
-        }}
-        onClick={() => {
-
-          const existe = productosModificar.find(
-            x => x.id_producto === prod.id_producto
-          )
-
-          if (existe) {
-            alert('Producto ya agregado')
-            return
-          }
-
-          setProductosModificar([
-            ...productosModificar,
-            {
-              id_producto: prod.id_producto,
-              nombre: prod.nombre,
-              cantidad: 1,
-              precio_unitario: Number(
-                prod.precio_unitario ||
-                prod.precio ||
-                0
-              )
-            }
-          ])
-
-          setBusquedaProducto('')
-        }}
-      >
-        {prod.nombre}
-      </div>
-))}
-      
-      {productosModificar.map((p, i) => (
-  <div
-    key={i}
-    style={{
-      display: 'flex',
-      alignItems: 'center',
-      gap: '10px',
-      marginBottom: '12px',
-      padding: '10px',
-      border: '1px solid #ddd',
-      borderRadius: '8px'
-    }}
-  >
-    <div
-      style={{
-        flex: 1,
-        fontWeight: 'bold',
-        color: '#071849'
-      }}
-    >
-      {p.nombre}
-    </div>
-
-    <input
-      type="number"
-      min="0"
-      value={p.cantidad}
-      style={{
-        width: '90px',
-        padding: '8px',
-        border: '1px solid #8B1E1E',
-        borderRadius: '6px'
-      }}
-      onChange={e => {
-        const copia = [...productosModificar]
-        copia[i].cantidad = Number(e.target.value)
-        setProductosModificar(copia)
-      }}
-    />
-
-    <input
-      type="number"
-      step="0.01"
-      value={p.precio_unitario}
-      style={{
-        width: '110px',
-        padding: '8px',
-        border: '1px solid #8B1E1E',
-        borderRadius: '6px'
-      }}
-      onChange={e => {
-        const copia = [...productosModificar]
-        copia[i].precio_unitario = Number(e.target.value)
-        setProductosModificar(copia)
-      }}
-    />
-
-    <button
-      style={{
-        background: '#c0392b',
-        color: '#fff',
-        border: 'none',
-        padding: '8px 12px',
-        borderRadius: '6px',
-        cursor: 'pointer'
-      }}
-      onClick={() => {
-
-        const confirmar = window.confirm(
-          `¿Estás seguro de eliminar "${p.nombre}" del pedido?`
-        )
-
-        if (!confirmar) return
-
-        const copia = [...productosModificar]
-        copia[i].cantidad = 0
-        setProductosModificar(copia)
-      }}
-    >
-      Eliminar
-    </button>
-  </div>
-))}
-      <textarea
-        style={{
-          ...styles.field,
-          width:'100%',
-          height:100
-        }}
-        placeholder="Motivo de modificación"
-        value={motivoModificacion}
-        onChange={e =>
-          setMotivoModificacion(e.target.value)
-        }
-      />
-
-      <input
-        type="password"
-        placeholder="Contraseña"
-        style={{
-          ...styles.field,
-          width:'100%'
-        }}
-        value={passwordModificacion}
-        onChange={e =>
-          setPasswordModificacion(e.target.value)
-        }
-      />
-
-      <div style={{ textAlign:'right' }}>
-        <button
+        <div
           style={{
-            ...styles.button,
-            ...styles.secondary
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0,0,0,0.5)',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center'
           }}
-          onClick={() =>
-            setModalModificar(false)
-          }
         >
-          Cancelar
-        </button>
+          <div
+            style={{
+              background: '#fff',
+              padding: 20,
+              width: 700,
+              borderRadius: 10,
+              maxHeight: '90vh',
+              overflowY: 'auto'
+            }}
+          >
+            <h3 style={styles.title}>
+              Modificar pedido #{pedidoModificar}
+            </h3>
 
-        <button
-          style={{
-            ...styles.button,
-            ...styles.primary
-          }}
-          onClick={guardarModificacion}
-        >
-          Guardar cambios
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+            <hr />
+
+            <h4>Agregar producto</h4>
+
+            <input
+              type="text"
+              placeholder="Buscar producto"
+              value={busquedaProducto}
+              onChange={e => setBusquedaProducto(e.target.value)}
+              style={{
+                ...styles.field,
+                width:'100%'
+              }}
+            />
+
+            {busquedaProducto.trim() !== '' &&
+              catalogoProductos
+                .filter(p =>
+                  p.nombre
+                    .toLowerCase()
+                    .includes(busquedaProducto.toLowerCase())
+                )
+                .slice(0, 10)
+                .map(prod => (
+                  <div
+                    key={prod.id_producto}
+                    style={{
+                      border:'1px solid #ddd',
+                      padding:10,
+                      marginBottom:5,
+                      cursor:'pointer'
+                    }}
+                    onClick={() => {
+                      const existe = productosModificar.find(
+                        x => x.id_producto === prod.id_producto
+                      )
+
+                      if (existe) {
+                        alert('Producto ya agregado')
+                        return
+                      }
+
+                      setProductosModificar([
+                        ...productosModificar,
+                        {
+                          id_producto: prod.id_producto,
+                          nombre: prod.nombre,
+                          cantidad: 1,
+                          precio_unitario: Number(
+                            prod.precio_unitario ||
+                            prod.precio ||
+                            0
+                          )
+                        }
+                      ])
+
+                      setBusquedaProducto('')
+                    }}
+                  >
+                    {prod.nombre}
+                  </div>
+                ))}
+
+            {productosModificar.map((p, i) => (
+              <div
+                key={i}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  marginBottom: '12px',
+                  padding: '10px',
+                  border: '1px solid #ddd',
+                  borderRadius: '8px'
+                }}
+              >
+                <div
+                  style={{
+                    flex: 1,
+                    fontWeight: 'bold',
+                    color: '#071849'
+                  }}
+                >
+                  {p.nombre}
+                </div>
+
+                <input
+                  type="number"
+                  min="0"
+                  value={p.cantidad}
+                  style={{
+                    width: '90px',
+                    padding: '8px',
+                    border: '1px solid #8B1E1E',
+                    borderRadius: '6px'
+                  }}
+                  onChange={e => {
+                    const copia = [...productosModificar]
+                    copia[i].cantidad = Number(e.target.value)
+                    setProductosModificar(copia)
+                  }}
+                />
+
+                <input
+                  type="number"
+                  step="0.01"
+                  value={p.precio_unitario}
+                  style={{
+                    width: '110px',
+                    padding: '8px',
+                    border: '1px solid #8B1E1E',
+                    borderRadius: '6px'
+                  }}
+                  onChange={e => {
+                    const copia = [...productosModificar]
+                    copia[i].precio_unitario = Number(e.target.value)
+                    setProductosModificar(copia)
+                  }}
+                />
+
+                <button
+                  style={{
+                    background: '#c0392b',
+                    color: '#fff',
+                    border: 'none',
+                    padding: '8px 12px',
+                    borderRadius: '6px',
+                    cursor: 'pointer'
+                  }}
+                  onClick={() => {
+                    const confirmar = window.confirm(
+                      `¿Estás seguro de eliminar "${p.nombre}" del pedido?`
+                    )
+
+                    if (!confirmar) return
+
+                    const copia = [...productosModificar]
+                    copia[i].cantidad = 0
+                    setProductosModificar(copia)
+                  }}
+                >
+                  Eliminar
+                </button>
+              </div>
+            ))}
+
+            <textarea
+              style={{
+                ...styles.field,
+                width:'100%',
+                height:100
+              }}
+              placeholder="Motivo de modificación"
+              value={motivoModificacion}
+              onChange={e =>
+                setMotivoModificacion(e.target.value)
+              }
+            />
+
+            <input
+              type="password"
+              placeholder="Contraseña"
+              style={{
+                ...styles.field,
+                width:'100%'
+              }}
+              value={passwordModificacion}
+              onChange={e =>
+                setPasswordModificacion(e.target.value)
+              }
+            />
+
+            <div style={{ textAlign:'right' }}>
+              <button
+                style={{
+                  ...styles.button,
+                  ...styles.secondary
+                }}
+                onClick={() =>
+                  setModalModificar(false)
+                }
+              >
+                Cancelar
+              </button>
+
+              <button
+                style={{
+                  ...styles.button,
+                  ...styles.primary
+                }}
+                onClick={guardarModificacion}
+              >
+                Guardar cambios
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
