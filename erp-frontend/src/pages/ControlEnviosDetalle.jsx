@@ -364,14 +364,14 @@ function ControlEnviosDetalle() {
 
         return (
           <div
-            key={i}
-            style={{
-              marginBottom: 20,
-              border: yaPagado ? '1.5px solid #e88bb6' : '1px solid #ccc',
-              backgroundColor: yaPagado ? '#ffd6e7' : '#ffffff',
-              padding: esMovil ? 10 : 15,
-              borderRadius: '8px'
-            }}
+          key={i}
+          style={{
+          marginBottom: 20,
+          border: yaPagado ? '1.5px solid #f7c6da' : '1px solid #ccc',
+          backgroundColor: yaPagado ? '#fff0f6' : '#ffffff',
+          padding: esMovil ? 10 : 15,
+          borderRadius: '8px'
+          }}
           >
 
             <div>
