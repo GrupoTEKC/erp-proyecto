@@ -12,6 +12,8 @@ const styles = {
   guardar: { marginTop: '10px', padding: '10px 16px', backgroundColor: '#8B1E1E', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }
 }
 
+const esPedidoYaPagado = (p) => Number(p?.pedido_ya_pagado) === 1
+
 function ControlEnviosDetalle() {
   const { id_chofer } = useParams()
   const navigate = useNavigate()
@@ -50,26 +52,34 @@ function ControlEnviosDetalle() {
       const res = await fetch(`${API}/control-envios/${id_chofer}`)
       const data = await res.json()
 
-      const inicializados = data.map(p => ({
-        ...p,
-        folio: '',
-        // 🔹 Se preserva fecha_salida proveniente del objeto 'p'
-        fecha_salida: p.fecha_salida,
-        // 🔹 Se agrega .filter() justo antes del .map() de productos:
-        productos: p.productos
-          .filter(prod => Number(prod.cantidad_entregada) > 0 || prod.tipo === 'agregado')
-          .map(prod => ({
-            ...prod,
+      const inicializados = data.map(p => {
+        const yaPagado = esPedidoYaPagado(p)
+        const folioInicial = yaPagado
+          ? (p.folio ?? p.folio_entrega ?? p.folio_pedido ?? '')
+          : ''
 
-            cantidad_final:
-              prod.cantidad_final ??
-              prod.cantidad_entregada,
+        return {
+          ...p,
+          ya_pagado_ui: yaPagado,
+          folio: folioInicial,
+          // 🔹 Se preserva fecha_salida proveniente del objeto 'p'
+          fecha_salida: p.fecha_salida,
+          // 🔹 Se agrega .filter() justo antes del .map() de productos:
+          productos: p.productos
+            .filter(prod => Number(prod.cantidad_entregada) > 0 || prod.tipo === 'agregado')
+            .map(prod => ({
+              ...prod,
 
-            tipo: prod.tipo || '',
-            motivo: prod.motivo || '',
-            id_cliente_destino: prod.id_cliente_destino || null
-          }))
-      }))
+              cantidad_final:
+                prod.cantidad_final ??
+                prod.cantidad_entregada,
+
+              tipo: prod.tipo || '',
+              motivo: prod.motivo || '',
+              id_cliente_destino: prod.id_cliente_destino || null
+            }))
+        }
+      })
       setPedidos(inicializados)
     }
 
@@ -125,6 +135,7 @@ function ControlEnviosDetalle() {
 
   const actualizarFolio = (pIndex, value) => {
     const copia = [...pedidos]
+    if (copia[pIndex]?.ya_pagado_ui) return
     copia[pIndex].folio = value
     setPedidos(copia)
   }
@@ -236,7 +247,7 @@ function ControlEnviosDetalle() {
       return
     }
 
-    if (!pedido.folio.trim()) {
+    if (!String(pedido.folio || '').trim()) {
       setMensaje({ tipo: 'error', texto: 'Folio obligatorio' })
       return
     }
@@ -349,17 +360,39 @@ function ControlEnviosDetalle() {
         const sugerenciasPedido = resultadosPorPedido[i] || []
         const esCredito = p.tipo_pedido === 'credito'
         const diasCredito = Number(p.dias_credito) || 0
+        const yaPagado = Boolean(p.ya_pagado_ui)
 
         return (
-          <div key={i} style={{
-            marginBottom: 20,
-            border: '1px solid #ccc',
-            padding: esMovil ? 10 : 15,
-            borderRadius: '8px'
-          }}>
+          <div
+            key={i}
+            style={{
+              marginBottom: 20,
+              border: yaPagado ? '1.5px solid #e88bb6' : '1px solid #ccc',
+              backgroundColor: yaPagado ? '#ffd6e7' : '#ffffff',
+              padding: esMovil ? 10 : 15,
+              borderRadius: '8px'
+            }}
+          >
 
             <div>
-              <b>{p.cliente}</b> | {p.tienda}<br />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: 4 }}>
+                <b>{p.cliente}</b> | {p.tienda}
+                {yaPagado && (
+                  <span
+                    style={{
+                      backgroundColor: '#ffb8d6',
+                      color: '#7a1c4b',
+                      border: '1px solid #e58eb4',
+                      borderRadius: '6px',
+                      padding: '2px 8px',
+                      fontSize: '11px',
+                      fontWeight: 'bold'
+                    }}
+                  >
+                    YA PAGADO
+                  </span>
+                )}
+              </div>
               Ruta: {p.ruta}<br />
               <b>Tipo de pedido:</b>{' '}
               {esCredito
@@ -368,12 +401,32 @@ function ControlEnviosDetalle() {
               <b>Fecha de Salida:</b> {p.fecha_salida ? new Date(p.fecha_salida).toLocaleString() : 'N/A'}
             </div>
 
-            <input
-              style={fieldResponsive}
-              placeholder="Folio"
-              value={p.folio}
-              onChange={e => actualizarFolio(i, e.target.value)}
-            />
+            <div style={{ marginTop: 8 }}>
+              {yaPagado && (
+                <div style={{ fontSize: '12px', color: '#7a1c4b', fontWeight: 'bold', marginBottom: 4 }}>
+                  Folio asignado (no editable):
+                </div>
+              )}
+              <input
+                style={{
+                  ...fieldResponsive,
+                  ...(yaPagado
+                    ? {
+                        backgroundColor: '#fcebf2',
+                        color: '#7a1c4b',
+                        border: '1px solid #d982ab',
+                        fontWeight: 'bold',
+                        cursor: 'not-allowed'
+                      }
+                    : {})
+                }}
+                placeholder="Folio"
+                value={p.folio}
+                readOnly={yaPagado}
+                disabled={yaPagado}
+                onChange={e => actualizarFolio(i, e.target.value)}
+              />
+            </div>
 
             <div style={{ marginTop: 10 }}>
               <input
@@ -396,7 +449,7 @@ function ControlEnviosDetalle() {
 
             {/* ✅ WRAPPER RESPONSIVE */}
             <div style={{ overflowX: 'auto' }}>
-              <table border="1" width="100%" style={{ marginTop: 10, fontSize: esMovil ? '12px' : '14px' }}>
+              <table border="1" width="100%" style={{ marginTop: 10, fontSize: esMovil ? '12px' : '14px', backgroundColor: '#fff' }}>
                 <thead>
                   <tr>
                     <th>Producto</th>
