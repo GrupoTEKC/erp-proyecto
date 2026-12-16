@@ -180,6 +180,12 @@ function ConsultarPedidos() {
   const [editarChofer, setEditarChofer] = useState(false)
   const [comentarioProgramacion, setComentarioProgramacion] = useState('')
   const [pedidosSeleccionados, setPedidosSeleccionados] = useState([])
+  const [esTelefono, setEsTelefono] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  )
+  const [ocultarYaPagados, setOcultarYaPagados] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  )
   const [form, setForm] = useState({
     id_chofer: '',
     id_unidad: '',
@@ -193,6 +199,15 @@ function ConsultarPedidos() {
 
   const navigate = useNavigate()
   const urlLimpia = API?.endsWith('/') ? API.slice(0, -1) : API
+
+  useEffect(() => {
+    const manejarResize = () => {
+      const mobile = window.innerWidth < 768
+      setEsTelefono(mobile)
+    }
+    window.addEventListener('resize', manejarResize)
+    return () => window.removeEventListener('resize', manejarResize)
+  }, [])
 
   const cargarPedidos = async () => {
     const res = await fetch(`${urlLimpia}/pedidos`)
@@ -1522,8 +1537,18 @@ return (
       </div>
 
       {/* 🟢 COLUMNAS DE PEDIDOS + BARRA LATERAL DERECHA YA PAGADOS */}
-      <div style={styles.mainWorkspace}>
-        <div style={styles.columnas}>
+      <div
+        style={{
+          ...styles.mainWorkspace,
+          flexDirection: esTelefono ? 'column' : 'row'
+        }}
+      >
+        <div
+          style={{
+            ...styles.columnas,
+            width: esTelefono ? '100%' : undefined
+          }}
+        >
           {Object.entries(pedidosPorRuta).length === 0 && (
             <div style={{ textAlign:'center', padding:'20px', color:'#777', width: '100%' }}>
               📭 No hay pedidos en este estado
@@ -1643,77 +1668,117 @@ return (
         </div>
 
         {/* 🌸 BARRA LATERAL DERECHA: PEDIDOS YA PAGADOS */}
-        <aside style={styles.barraLateralYaPagado}>
-          <h3 style={{ textAlign: 'center', marginTop: 0, color: '#7a1c4b' }}>
-            Pedidos Ya Pagados
-            <br />
-            <span style={{ fontSize: '12px', color: '#9c3d6b', fontWeight: 'normal' }}>
-              ({pedidosYaPagadoFiltrados.length})
-            </span>
-          </h3>
+        <aside
+          style={{
+            ...styles.barraLateralYaPagado,
+            ...(esTelefono
+              ? {
+                  width: '100%',
+                  minWidth: 0,
+                  maxWidth: '100%'
+                }
+              : {})
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: ocultarYaPagados ? 0 : '8px'
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setOcultarYaPagados(prev => !prev)}
+              title={ocultarYaPagados ? 'Mostrar pedidos ya pagados' : 'Ocultar pedidos ya pagados'}
+              style={{
+                background: '#ffb8d6',
+                color: '#7a1c4b',
+                border: '1px solid #e58eb4',
+                borderRadius: '6px',
+                padding: '4px 8px',
+                fontSize: '12px',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+                flexShrink: 0
+              }}
+            >
+              {ocultarYaPagados ? '▶ Mostrar' : '▼ Ocultar'}
+            </button>
 
-          {pedidosYaPagadoFiltrados.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '16px', color: '#888', fontSize: '13px' }}>
-              Sin pedidos ya pagados en este filtro
-            </div>
-          ) : (
-            pedidosYaPagadoFiltrados.map(p => {
-              const dias = calcularDias(p.fecha)
-              const fase = obtenerEstadoEntregaVisual(p)
-              const badge = obtenerBadgeYaPagado(p)
-              const estiloTarjeta = obtenerEstiloTarjetaYaPagado(p)
+            <h3 style={{ textAlign: 'center', margin: 0, flex: 1, color: '#7a1c4b' }}>
+              Pedidos Ya Pagados
+              <span style={{ display: 'block', fontSize: '12px', color: '#9c3d6b', fontWeight: 'normal' }}>
+                ({pedidosYaPagadoFiltrados.length})
+              </span>
+            </h3>
+          </div>
 
-              return (
-                <div
-                  key={p.id_pedido}
-                  style={{
-                    ...styles.tarjeta,
-                    ...estiloTarjeta
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={pedidosSeleccionados.includes(p.id_pedido)}
-                    onChange={() => togglePedido(p.id_pedido)}
-                  />
+          {!ocultarYaPagados && (
+            pedidosYaPagadoFiltrados.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '16px', color: '#888', fontSize: '13px' }}>
+                Sin pedidos ya pagados en este filtro
+              </div>
+            ) : (
+              pedidosYaPagadoFiltrados.map(p => {
+                const dias = calcularDias(p.fecha)
+                const fase = obtenerEstadoEntregaVisual(p)
+                const badge = obtenerBadgeYaPagado(p)
+                const estiloTarjeta = obtenerEstiloTarjetaYaPagado(p)
 
-                  <strong>ID:</strong> {p.id_pedido} <br />
-                  <strong>Cliente:</strong> {p.cliente} <br />
-                  <strong>Tienda:</strong> {p.nombre_tienda || '-'} <br />
-                  <strong>Ruta:</strong> {p.id_ruta ? `Ruta ${p.id_ruta} - ${obtenerNombreRuta(p.id_ruta)}` : 'Sin ruta'} <br />
-                  <strong>Municipio:</strong> {p.municipio || 'Sin municipio'} <br />
-                  <strong>Fecha:</strong> {p.fecha ? new Date(p.fecha).toLocaleDateString() : '-'} <br />
-                  {p.fecha_salida && (
-                    <>
-                      <strong>Salida:</strong> {new Date(p.fecha_salida).toLocaleDateString()} <br />
-                    </>
-                  )}
-                  <strong>Días:</strong> {dias} <br />
+                return (
+                  <div
+                    key={p.id_pedido}
+                    style={{
+                      ...styles.tarjeta,
+                      ...estiloTarjeta
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={pedidosSeleccionados.includes(p.id_pedido)}
+                      onChange={() => togglePedido(p.id_pedido)}
+                    />
 
-                  <span style={badge.style}>
-                    {badge.texto}
-                  </span>
+                    <strong>ID:</strong> {p.id_pedido} <br />
+                    <strong>Cliente:</strong> {p.cliente} <br />
+                    <strong>Tienda:</strong> {p.nombre_tienda || '-'} <br />
+                    <strong>Ruta:</strong> {p.id_ruta ? `Ruta ${p.id_ruta} - ${obtenerNombreRuta(p.id_ruta)}` : 'Sin ruta'} <br />
+                    <strong>Municipio:</strong> {p.municipio || 'Sin municipio'} <br />
+                    <strong>Fecha:</strong> {p.fecha ? new Date(p.fecha).toLocaleDateString() : '-'} <br />
+                    {p.fecha_salida && (
+                      <>
+                        <strong>Salida:</strong> {new Date(p.fecha_salida).toLocaleDateString()} <br />
+                      </>
+                    )}
+                    <strong>Días:</strong> {dias} <br />
 
-                  <div style={{ marginTop: 8 }}>
-                    <button
-                      style={{ ...styles.button, ...styles.primary }}
-                      disabled={fase !== 'pendiente_salida'}
-                      onClick={() => abrirEntrega(p.id_pedido)}
-                    >
-                      Enviar
-                    </button>
+                    <span style={badge.style}>
+                      {badge.texto}
+                    </span>
 
-                    <button
-                      style={{ ...styles.button, backgroundColor: '#2c3e50', color: '#fff' }}
-                      disabled={fase !== 'en_ruta' && p.estado !== 'en_ruta'}
-                      onClick={() => imprimirPedido(p)}
-                    >
-                      Imprimir
-                    </button>
+                    <div style={{ marginTop: 8 }}>
+                      <button
+                        style={{ ...styles.button, ...styles.primary }}
+                        disabled={fase !== 'pendiente_salida'}
+                        onClick={() => abrirEntrega(p.id_pedido)}
+                      >
+                        Enviar
+                      </button>
+
+                      <button
+                        style={{ ...styles.button, backgroundColor: '#2c3e50', color: '#fff' }}
+                        disabled={fase !== 'en_ruta' && p.estado !== 'en_ruta'}
+                        onClick={() => imprimirPedido(p)}
+                      >
+                        Imprimir
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )
-            })
+                )
+              })
+            )
           )}
         </aside>
       </div>
