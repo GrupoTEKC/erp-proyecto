@@ -1394,7 +1394,6 @@ function ConsultarPedidos() {
     cargarPedidos()
   }
 
-  // En teléfono se muestra todo siempre visible (sin ocultar); en tablet y compu se respeta el estado ocultarYaPagados
   const estaOcultoEnEscritorioOTablet = !esTelefono && ocultarYaPagados
 
   return (
@@ -1495,13 +1494,13 @@ function ConsultarPedidos() {
         </div>
       </div>
 
-      {/* 🟢 COLUMNAS DE PEDIDOS + PEDIDOS YA PAGADOS */}
+      {/* 🟢 COLUMNAS DE PEDIDOS + PEDIDOS YA PAGADOS (EN TELÉFONO, YA PAGADOS VA ARRIBA POR PRIORIDAD) */}
       <div
         style={{
           ...styles.mainWorkspace,
           ...(esTelefono
             ? {
-                flexDirection: 'column',
+                flexDirection: 'column-reverse',
                 overflowX: 'visible'
               }
             : {})
@@ -1633,7 +1632,7 @@ function ConsultarPedidos() {
             ))}
         </div>
 
-        {/* 🌸 PANEL PEDIDOS YA PAGADOS: DESLIZABLE EN TABLET/PC, SIEMPRE VISIBLE EN TELÉFONO */}
+        {/* 🌸 PANEL PEDIDOS YA PAGADOS: DESLIZABLE EN TABLET/PC, SIEMPRE VISIBLE Y ARRIBA EN TELÉFONO */}
         <aside
           style={{
             ...styles.barraLateralYaPagado,
