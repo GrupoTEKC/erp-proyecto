@@ -2866,6 +2866,7 @@ app.get('/montacargas', async (req, res) => {
   }
 });
 
+
 app.get('/control-envios/:id_chofer', async (req, res) => {
   const conn = await db.getConnection()
   try {
@@ -2877,11 +2878,13 @@ app.get('/control-envios/:id_chofer', async (req, res) => {
         p.id_pedido,
         p.tipo_pedido,
         p.dias_credito,
+        p.pedido_ya_pagado,
         c.nombre AS cliente,
         c.nombre_tienda AS tienda,
         r.nombre AS ruta,
         e.fecha_salida,
-        e.id_entrega
+        e.id_entrega,
+        e.folio
       FROM pedidos p
       INNER JOIN clientes c ON p.id_cliente = c.id_cliente
       LEFT JOIN rutas r ON p.id_ruta = r.id_ruta
@@ -2957,7 +2960,6 @@ app.get('/control-envios/:id_chofer', async (req, res) => {
     conn.release()
   }
 })
-
 
 
 app.post('/control-envios/finalizar', async (req, res) => {
