@@ -81,7 +81,8 @@ const styles = {
     borderRadius: '10px',
     padding: '12px',
     boxSizing: 'border-box',
-    flexShrink: 0
+    flexShrink: 0,
+    transition: 'transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease'
   },
   columna: { 
     minWidth: '320px', 
@@ -183,9 +184,7 @@ function ConsultarPedidos() {
   const [esTelefono, setEsTelefono] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   )
-  const [ocultarYaPagados, setOcultarYaPagados] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
-  )
+  const [ocultarYaPagados, setOcultarYaPagados] = useState(false)
   const [form, setForm] = useState({
     id_chofer: '',
     id_unidad: '',
@@ -1536,11 +1535,12 @@ return (
         </div>
       </div>
 
-      {/* 🟢 COLUMNAS DE PEDIDOS + BARRA LATERAL DERECHA YA PAGADOS */}
+      {/* 🟢 COLUMNAS DE PEDIDOS + MENÚ LATERAL DESLIZABLE YA PAGADOS */}
       <div
         style={{
           ...styles.mainWorkspace,
-          flexDirection: esTelefono ? 'column' : 'row'
+          flexDirection: esTelefono ? 'column' : 'row',
+          overflowX: 'hidden'
         }}
       >
         <div
@@ -1667,7 +1667,7 @@ return (
             ))}
         </div>
 
-        {/* 🌸 BARRA LATERAL DERECHA: PEDIDOS YA PAGADOS */}
+        {/* 🌸 MENÚ LATERAL DESLIZABLE A LA IZQUIERDA: PEDIDOS YA PAGADOS */}
         <aside
           style={{
             ...styles.barraLateralYaPagado,
@@ -1677,7 +1677,23 @@ return (
                   minWidth: 0,
                   maxWidth: '100%'
                 }
-              : {})
+              : {}),
+            ...(ocultarYaPagados
+              ? {
+                  transform: 'translateX(-115%)',
+                  opacity: 0,
+                  width: 0,
+                  minWidth: 0,
+                  maxWidth: 0,
+                  padding: 0,
+                  border: 'none',
+                  overflow: 'hidden',
+                  pointerEvents: 'none'
+                }
+              : {
+                  transform: 'translateX(0)',
+                  opacity: 1
+                })
           }}
         >
           <div
@@ -1685,26 +1701,27 @@ return (
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              marginBottom: ocultarYaPagados ? 0 : '8px'
+              marginBottom: '10px',
+              gap: '8px'
             }}
           >
             <button
               type="button"
-              onClick={() => setOcultarYaPagados(prev => !prev)}
-              title={ocultarYaPagados ? 'Mostrar pedidos ya pagados' : 'Ocultar pedidos ya pagados'}
+              onClick={() => setOcultarYaPagados(true)}
+              title="Deslizar y ocultar hacia la izquierda"
               style={{
                 background: '#ffb8d6',
                 color: '#7a1c4b',
                 border: '1px solid #e58eb4',
                 borderRadius: '6px',
-                padding: '4px 8px',
+                padding: '5px 9px',
                 fontSize: '12px',
                 fontWeight: 'bold',
                 cursor: 'pointer',
                 flexShrink: 0
               }}
             >
-              {ocultarYaPagados ? '▶ Mostrar' : '▼ Ocultar'}
+              ◀ Ocultar
             </button>
 
             <h3 style={{ textAlign: 'center', margin: 0, flex: 1, color: '#7a1c4b' }}>
@@ -1715,73 +1732,98 @@ return (
             </h3>
           </div>
 
-          {!ocultarYaPagados && (
-            pedidosYaPagadoFiltrados.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '16px', color: '#888', fontSize: '13px' }}>
-                Sin pedidos ya pagados en este filtro
-              </div>
-            ) : (
-              pedidosYaPagadoFiltrados.map(p => {
-                const dias = calcularDias(p.fecha)
-                const fase = obtenerEstadoEntregaVisual(p)
-                const badge = obtenerBadgeYaPagado(p)
-                const estiloTarjeta = obtenerEstiloTarjetaYaPagado(p)
+          {pedidosYaPagadoFiltrados.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '16px', color: '#888', fontSize: '13px' }}>
+              Sin pedidos ya pagados en este filtro
+            </div>
+          ) : (
+            pedidosYaPagadoFiltrados.map(p => {
+              const dias = calcularDias(p.fecha)
+              const fase = obtenerEstadoEntregaVisual(p)
+              const badge = obtenerBadgeYaPagado(p)
+              const estiloTarjeta = obtenerEstiloTarjetaYaPagado(p)
 
-                return (
-                  <div
-                    key={p.id_pedido}
-                    style={{
-                      ...styles.tarjeta,
-                      ...estiloTarjeta
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={pedidosSeleccionados.includes(p.id_pedido)}
-                      onChange={() => togglePedido(p.id_pedido)}
-                    />
+              return (
+                <div
+                  key={p.id_pedido}
+                  style={{
+                    ...styles.tarjeta,
+                    ...estiloTarjeta
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={pedidosSeleccionados.includes(p.id_pedido)}
+                    onChange={() => togglePedido(p.id_pedido)}
+                  />
 
-                    <strong>ID:</strong> {p.id_pedido} <br />
-                    <strong>Cliente:</strong> {p.cliente} <br />
-                    <strong>Tienda:</strong> {p.nombre_tienda || '-'} <br />
-                    <strong>Ruta:</strong> {p.id_ruta ? `Ruta ${p.id_ruta} - ${obtenerNombreRuta(p.id_ruta)}` : 'Sin ruta'} <br />
-                    <strong>Municipio:</strong> {p.municipio || 'Sin municipio'} <br />
-                    <strong>Fecha:</strong> {p.fecha ? new Date(p.fecha).toLocaleDateString() : '-'} <br />
-                    {p.fecha_salida && (
-                      <>
-                        <strong>Salida:</strong> {new Date(p.fecha_salida).toLocaleDateString()} <br />
-                      </>
-                    )}
-                    <strong>Días:</strong> {dias} <br />
+                  <strong>ID:</strong> {p.id_pedido} <br />
+                  <strong>Cliente:</strong> {p.cliente} <br />
+                  <strong>Tienda:</strong> {p.nombre_tienda || '-'} <br />
+                  <strong>Ruta:</strong> {p.id_ruta ? `Ruta ${p.id_ruta} - ${obtenerNombreRuta(p.id_ruta)}` : 'Sin ruta'} <br />
+                  <strong>Municipio:</strong> {p.municipio || 'Sin municipio'} <br />
+                  <strong>Fecha:</strong> {p.fecha ? new Date(p.fecha).toLocaleDateString() : '-'} <br />
+                  {p.fecha_salida && (
+                    <>
+                      <strong>Salida:</strong> {new Date(p.fecha_salida).toLocaleDateString()} <br />
+                    </>
+                  )}
+                  <strong>Días:</strong> {dias} <br />
 
-                    <span style={badge.style}>
-                      {badge.texto}
-                    </span>
+                  <span style={badge.style}>
+                    {badge.texto}
+                  </span>
 
-                    <div style={{ marginTop: 8 }}>
-                      <button
-                        style={{ ...styles.button, ...styles.primary }}
-                        disabled={fase !== 'pendiente_salida'}
-                        onClick={() => abrirEntrega(p.id_pedido)}
-                      >
-                        Enviar
-                      </button>
+                  <div style={{ marginTop: 8 }}>
+                    <button
+                      style={{ ...styles.button, ...styles.primary }}
+                      disabled={fase !== 'pendiente_salida'}
+                      onClick={() => abrirEntrega(p.id_pedido)}
+                    >
+                      Enviar
+                    </button>
 
-                      <button
-                        style={{ ...styles.button, backgroundColor: '#2c3e50', color: '#fff' }}
-                        disabled={fase !== 'en_ruta' && p.estado !== 'en_ruta'}
-                        onClick={() => imprimirPedido(p)}
-                      >
-                        Imprimir
-                      </button>
-                    </div>
+                    <button
+                      style={{ ...styles.button, backgroundColor: '#2c3e50', color: '#fff' }}
+                      disabled={fase !== 'en_ruta' && p.estado !== 'en_ruta'}
+                      onClick={() => imprimirPedido(p)}
+                    >
+                      Imprimir
+                    </button>
                   </div>
-                )
-              })
-            )
+                </div>
+              )
+            })
           )}
         </aside>
       </div>
+
+      {/* Pestaña fija en la esquina superior izquierda cuando el menú lateral está deslizado/oculto */}
+      {ocultarYaPagados && (
+        <button
+          type="button"
+          onClick={() => setOcultarYaPagados(false)}
+          title="Abrir menú lateral de Pedidos Ya Pagados"
+          style={{
+            position: 'fixed',
+            top: esTelefono ? '14px' : '110px',
+            left: '0px',
+            zIndex: 30,
+            background: '#ffb8d6',
+            color: '#7a1c4b',
+            border: '1px solid #e58eb4',
+            borderLeft: 'none',
+            borderRadius: '0 8px 8px 0',
+            padding: '8px 12px',
+            fontSize: '12px',
+            fontWeight: 'bold',
+            cursor: 'pointer',
+            boxShadow: '2px 2px 8px rgba(0,0,0,0.15)'
+          }}
+        >
+          ▶ Ya Pagados ({pedidosYaPagadoFiltrados.length})
+        </button>
+      )}
 
       {modalEntrega && (
   <div
