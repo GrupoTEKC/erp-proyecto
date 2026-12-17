@@ -371,6 +371,9 @@ Grupo Tekc agradece su preferencia.
                 setTipoPedido(val)
                 if (val === 'credito') {
                   resetEstadosYaPagado()
+                } else if (val === 'pago contra entrega') {
+                  setDiasCredito(0)
+                  resetEstadosYaPagado()
                 } else if (val === 'ya_pagado') {
                   setDiasCredito(0)
                   setYaPagado(true)
@@ -382,6 +385,7 @@ Grupo Tekc agradece su preferencia.
             >
               <option value="">Seleccione</option>
               <option value="credito">PEDIDO A CREDITO</option>
+              <option value="pago contra entrega">PAGO CONTRA ENTREGA</option>
               <option value="ya_pagado">PEDIDO LIQUIDADO</option>
             </select>
           </div>
