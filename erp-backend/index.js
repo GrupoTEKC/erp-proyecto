@@ -20,6 +20,188 @@ const db = mysql.createPool({
   database: process.env.DB_NAME
 })
 
+
+
+// ==========================================================
+// 🚦 SEMÁFORO DE CRÉDITO Y HABILITACIÓN DE PEDIDOS (NUEVOS)
+// ==========================================================
+const CREDITO_UMBRAL_NOTAS = 3
+const CREDITO_UMBRAL_BLOQUEO = 200000
+const CREDITO_UMBRAL_AVISO = 80000
+const CREDITO_ID_VENTA_BODEGA = 234
+const CREDITO_PASSWORD_HAB = process.env.BLOQ_CLI_PASS || 'BloqCli#01_'
+const CREDITO_MSG_BLOQUEO =
+  'Favor de comunicarse con el programador para habilitar la creación de pedidos de dicho cliente.'
+
+// 1. Listado de clientes con deuda, folios de entregas/rezagados y color
+app.get('/clientes/credito-pedidos', async (req, res) => {
+  try {
+    const q = (req.query.q || '').trim()
+    const params = []
+    let filtroBusqueda = ''
+
+    if (q) {
+      const texto = `%${q}%`
+      filtroBusqueda = `
+        AND (
+          c.nombre LIKE ?
+          OR c.apellido1 LIKE ?
+          OR c.apellido2 LIKE ?
+          OR c.nombre_tienda LIKE ?
+          OR c.apodo LIKE ?
+        )
+      `
+      params.push(texto, texto, texto, texto, texto)
+    }
+
+    const [rows] = await db.query(`
+      SELECT
+        c.id_cliente,
+        c.nombre,
+        c.apellido1,
+        c.apellido2,
+        CONCAT_WS(' ', c.nombre, c.apellido1, c.apellido2) AS nombre_completo,
+        COALESCE(c.nombre_tienda, 'SIN TIENDA') AS nombre_tienda,
+        c.id_ruta,
+        COALESCE(deuda.total_notas_pendientes, 0) AS total_notas_pendientes,
+        COALESCE(deuda.saldo_pendiente_total, 0.00) AS saldo_pendiente_total,
+        deuda.folios_notas,
+        CASE WHEN hab.id_habilitacion IS NOT NULL THEN 1 ELSE 0 END AS habilitado_una_vez,
+        hab.id_habilitacion AS id_habilitacion_activa,
+        CASE
+          WHEN c.id_cliente = ${CREDITO_ID_VENTA_BODEGA} THEN 'normal'
+          WHEN (
+            COALESCE(deuda.total_notas_pendientes, 0) >= ${CREDITO_UMBRAL_NOTAS}
+            OR COALESCE(deuda.saldo_pendiente_total, 0) >= ${CREDITO_UMBRAL_BLOQUEO}
+          ) AND hab.id_habilitacion IS NOT NULL THEN 'azul'
+          WHEN (
+            COALESCE(deuda.total_notas_pendientes, 0) >= ${CREDITO_UMBRAL_NOTAS}
+            OR COALESCE(deuda.saldo_pendiente_total, 0) >= ${CREDITO_UMBRAL_BLOQUEO}
+          ) THEN 'rojo'
+          WHEN COALESCE(deuda.saldo_pendiente_total, 0) >= ${CREDITO_UMBRAL_AVISO} THEN 'amarillo'
+          ELSE 'normal'
+        END AS estado_credito
+      FROM clientes c
+      LEFT JOIN (
+        SELECT
+          notas.id_cliente,
+          COUNT(DISTINCT notas.origen_folio) AS total_notas_pendientes,
+          COALESCE(SUM(notas.saldo), 0.00) AS saldo_pendiente_total,
+          GROUP_CONCAT(DISTINCT notas.folio_visible ORDER BY notas.origen_folio SEPARATOR ', ') AS folios_notas
+        FROM (
+          SELECT
+            CONCAT('PED-', p.id_pedido) AS origen_folio,
+            p.id_cliente,
+            p.saldo,
+            COALESCE(e.folio, CONCAT('PED-', p.id_pedido)) AS folio_visible
+          FROM pedidos p
+          LEFT JOIN entregas e ON e.id_pedido = p.id_pedido
+          WHERE p.saldo > 0
+            AND p.pedido_ya_pagado = 0
+            AND p.estado NOT IN ('cancelado', 'pagado')
+
+          UNION ALL
+
+          SELECT
+            CONCAT('REZ-', pr.id_rezagado) AS origen_folio,
+            pr.id_cliente,
+            pr.saldo,
+            pr.folio AS folio_visible
+          FROM pedidos_rezagados pr
+          WHERE pr.saldo > 0
+            AND pr.estado <> 'pagado'
+        ) AS notas
+        GROUP BY notas.id_cliente
+      ) AS deuda ON deuda.id_cliente = c.id_cliente
+      LEFT JOIN (
+        SELECT h1.id_cliente, h1.id_habilitacion
+        FROM cliente_habilitacion_pedidos h1
+        INNER JOIN (
+          SELECT id_cliente, MAX(id_habilitacion) AS max_id
+          FROM cliente_habilitacion_pedidos
+          WHERE activo = 1 AND habilitado_una_vez = 1
+          GROUP BY id_cliente
+        ) h2 ON h1.id_habilitacion = h2.max_id
+      ) AS hab ON hab.id_cliente = c.id_cliente
+      WHERE c.activo = 1
+      ${filtroBusqueda}
+      ORDER BY c.nombre_tienda, c.nombre
+    `, params)
+
+    const data = rows.map(r => {
+      const bloqueado = r.estado_credito === 'rojo'
+      return {
+        ...r,
+        total_notas_pendientes: Number(r.total_notas_pendientes || 0),
+        saldo_pendiente_total: Number(r.saldo_pendiente_total || 0),
+        habilitado_una_vez: Boolean(r.habilitado_una_vez),
+        puede_crear_pedido: !bloqueado,
+        requiere_confirmacion_saldo: r.estado_credito === 'amarillo',
+        mensaje_bloqueo: bloqueado ? CREDITO_MSG_BLOQUEO : null
+      }
+    })
+
+    res.json(data)
+  } catch (err) {
+    console.error('❌ ERROR /clientes/credito-pedidos:', err)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// 2. Habilitar cliente para 1 solo pedido (requiere BloqCli#01_)
+app.post('/clientes/:id_cliente/habilitar-pedido', async (req, res) => {
+  const conn = await db.getConnection()
+  try {
+    const { id_cliente } = req.params
+    const { password, motivo } = req.body || {}
+
+    if (!password || password !== CREDITO_PASSWORD_HAB) {
+      return res.status(401).json({ error: 'Contraseña incorrecta' })
+    }
+
+    await conn.beginTransaction()
+
+    const [cli] = await conn.query(
+      'SELECT id_cliente FROM clientes WHERE id_cliente = ? AND activo = 1',
+      [id_cliente]
+    )
+    if (!cli.length) {
+      await conn.rollback()
+      return res.status(404).json({ error: 'Cliente no encontrado' })
+    }
+
+    await conn.query(
+      `UPDATE cliente_habilitacion_pedidos
+       SET activo = 0, habilitado_una_vez = 0
+       WHERE id_cliente = ? AND activo = 1`,
+      [id_cliente]
+    )
+
+    const [ins] = await conn.query(
+      `INSERT INTO cliente_habilitacion_pedidos
+        (id_cliente, habilitado_una_vez, motivo, activo)
+       VALUES (?, 1, ?, 1)`,
+      [id_cliente, motivo || 'Habilitación manual de 1 pedido']
+    )
+
+    await conn.commit()
+
+    res.json({
+      success: true,
+      id_cliente: Number(id_cliente),
+      id_habilitacion: ins.insertId,
+      estado_credito: 'azul'
+    })
+  } catch (err) {
+    await conn.rollback()
+    console.error('❌ ERROR /clientes/:id_cliente/habilitar-pedido:', err)
+    res.status(500).json({ error: err.message })
+  } finally {
+    conn.release()
+  }
+})
+
+
 // =============================
 // CLIENTES
 // =============================
@@ -853,7 +1035,7 @@ app.post('/egresos', async (req, res) => {
 })
 
 // =============================
-// PEDIDO COMPLETO (PRO)
+// PEDIDO COMPLETO (PRO - BLINDADO)
 // =============================
 app.post('/pedidos-completo', async (req, res) => {
   const conn = await db.getConnection()
@@ -903,6 +1085,66 @@ app.post('/pedidos-completo', async (req, res) => {
     }
 
     await conn.beginTransaction()
+
+    // 🔒 CANDADO DE CRÉDITO EN SERVIDOR (excepto Venta Bodega 234)
+    const idClienteNum = Number(p.id_cliente)
+    let idHabilitacionConsumir = null
+    let cumpleBloqueo = false
+
+    if (idClienteNum !== CREDITO_ID_VENTA_BODEGA) {
+      const [deudaRows] = await conn.query(`
+        SELECT
+          COUNT(DISTINCT notas.origen_folio) AS total_notas_pendientes,
+          COALESCE(SUM(notas.saldo), 0.00) AS saldo_pendiente_total
+        FROM (
+          SELECT
+            CONCAT('PED-', ped.id_pedido) AS origen_folio,
+            ped.saldo
+          FROM pedidos ped
+          WHERE ped.id_cliente = ?
+            AND ped.saldo > 0
+            AND ped.pedido_ya_pagado = 0
+            AND ped.estado NOT IN ('cancelado', 'pagado')
+
+          UNION ALL
+
+          SELECT
+            CONCAT('REZ-', rez.id_rezagado) AS origen_folio,
+            rez.saldo
+          FROM pedidos_rezagados rez
+          WHERE rez.id_cliente = ?
+            AND rez.saldo > 0
+            AND rez.estado <> 'pagado'
+        ) AS notas
+      `, [idClienteNum, idClienteNum])
+
+      const totalNotasPend = Number(deudaRows[0]?.total_notas_pendientes || 0)
+      const saldoPendTotal = Number(deudaRows[0]?.saldo_pendiente_total || 0)
+      cumpleBloqueo =
+        totalNotasPend >= CREDITO_UMBRAL_NOTAS ||
+        saldoPendTotal >= CREDITO_UMBRAL_BLOQUEO
+
+      const [habRows] = await conn.query(`
+        SELECT id_habilitacion
+        FROM cliente_habilitacion_pedidos
+        WHERE id_cliente = ?
+          AND activo = 1
+          AND habilitado_una_vez = 1
+        ORDER BY id_habilitacion DESC
+        LIMIT 1
+        FOR UPDATE
+      `, [idClienteNum])
+
+      idHabilitacionConsumir = habRows[0]?.id_habilitacion || null
+
+      if (cumpleBloqueo && !idHabilitacionConsumir) {
+        await conn.rollback()
+        return res.status(403).json({
+          code: 'CLIENTE_BLOQUEADO',
+          error: CREDITO_MSG_BLOQUEO
+        })
+      }
+    }
 
     if (yaPagado) {
       const [folioEntrega] = await conn.query(
@@ -1028,6 +1270,18 @@ app.post('/pedidos-completo', async (req, res) => {
         SET fecha_vencimiento = DATE_ADD(fecha, INTERVAL ? DAY)
         WHERE id_pedido = ?
       `, [p.dias_credito || 0, id_pedido])
+    }
+
+    // 🔄 CONSUMIR PASE DE 1 PEDIDO SI APLICÓ
+    if (cumpleBloqueo && idHabilitacionConsumir) {
+      await conn.query(`
+        UPDATE cliente_habilitacion_pedidos
+        SET habilitado_una_vez = 0,
+            activo = 0,
+            fecha_uso = NOW(),
+            id_pedido_usado = ?
+        WHERE id_habilitacion = ?
+      `, [id_pedido, idHabilitacionConsumir])
     }
 
     await conn.commit()
