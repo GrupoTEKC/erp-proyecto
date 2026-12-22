@@ -47,22 +47,141 @@ const ESTILOS_SEMAFORO = {
   }
 }
 
+const RESPONSIVE_CSS = `
+  .pedidos-page, .pedidos-page * {
+    box-sizing: border-box;
+  }
+  .pedidos-toolbar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .pedidos-filtro {
+    flex: 1 1 280px;
+    max-width: 520px;
+    padding: 10px 12px;
+    font-size: 14px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e0;
+    background: #fff;
+  }
+  .pedidos-btn-refresh {
+    padding: 10px 14px;
+    border-radius: 6px;
+    border: 1px solid #071849;
+    background: #fff;
+    color: #071849;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pedidos-header-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) 92px 136px minmax(0, 1.4fr) 195px;
+    align-items: center;
+    gap: 14px;
+    padding: 0 16px 8px 16px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+  }
+  .pedidos-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) 92px 136px minmax(0, 1.4fr) 195px;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  .pedidos-row:hover {
+    box-shadow: 0 2px 8px rgba(7, 24, 73, 0.08);
+  }
+  .pedidos-cell-label {
+    display: none;
+    font-size: 11px;
+    color: #555;
+    margin-bottom: 2px;
+  }
+  .pedidos-num {
+    font-variant-numeric: tabular-nums;
+  }
+  .pedidos-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pedidos-modal-card {
+    background: #fff;
+    padding: 20px;
+    border-radius: 10px;
+    width: 100%;
+    max-width: 520px;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+  @media (max-width: 900px) {
+    .pedidos-header-grid {
+      display: none;
+    }
+    .pedidos-row {
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 12px;
+      padding: 12px 14px;
+    }
+    .pedidos-cliente-col {
+      grid-column: 1 / -1;
+    }
+    .pedidos-folios-col {
+      grid-column: 1 / -1;
+    }
+    .pedidos-actions {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
+      padding-top: 4px;
+      border-top: 1px dashed rgba(0, 0, 0, 0.12);
+    }
+    .pedidos-cell-label {
+      display: block;
+    }
+  }
+  @media (max-width: 600px) {
+    .pedidos-page {
+      padding: 14px !important;
+    }
+    .pedidos-field {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+    .pedidos-btn-refresh {
+      width: 100%;
+    }
+  }
+`
+
 const styles = {
-  page: { backgroundColor: '#ffffff', minHeight: '100vh', padding: '20px', fontFamily: 'Arial, sans-serif' },
+  page: { backgroundColor: '#ffffff', minHeight: '100vh', padding: '20px', fontFamily: 'Arial, sans-serif', overflowX: 'hidden' },
   header: { marginBottom: '20px' },
   backButton: { display: 'inline-flex', alignItems: 'center', padding: '10px 14px', fontSize: '14px', backgroundColor: '#fff', color: '#8B1E1E', border: '1px solid #8B1E1E', borderRadius: '6px', cursor: 'pointer' },
   logo: { display: 'block', width: '100px', marginTop: '10px' },
   title: { marginTop: '20px', marginBottom: '15px', color: '#071849', fontWeight: 'bold' },
   section: { marginBottom: '15px' },
   label: { fontSize: '14px', marginBottom: '4px', display: 'block' },
-  field: { width: '260px', padding: '8px 10px', fontSize: '14px', borderRadius: '6px', border: '1px solid #8B1E1E', boxSizing: 'border-box' },
+  field: { width: '260px', maxWidth: '100%', padding: '8px 10px', fontSize: '14px', borderRadius: '6px', border: '1px solid #8B1E1E', boxSizing: 'border-box' },
   clienteTexto: { fontSize: '14px', marginBottom: '15px' },
   total: { marginTop: '15px', color: '#071849' },
   guardar: { marginTop: '10px', padding: '10px 16px', fontSize: '14px', backgroundColor: '#8B1E1E', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' },
   listaClientesBox: { marginTop: '14px', width: '100%', maxWidth: '1180px' },
-  filtroInput: { width: '100%', maxWidth: '520px', padding: '10px 12px', fontSize: '14px', borderRadius: '6px', border: '1px solid #cbd5e0', boxSizing: 'border-box' },
-  clienteRow: { display: 'grid', gridTemplateColumns: 'minmax(240px, 1.4fr) minmax(110px, 0.7fr) minmax(140px, 0.9fr) minmax(180px, 1.5fr) auto', alignItems: 'center', gap: '14px', padding: '14px 16px', borderRadius: '8px', marginBottom: '8px', cursor: 'pointer' },
-  btnHabilitar: { padding: '8px 14px', fontSize: '12px', fontWeight: 'bold', backgroundColor: '#071849', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', whiteSpace: 'nowrap' }
+  btnHabilitar: { padding: '7px 12px', fontSize: '12px', fontWeight: 'bold', backgroundColor: '#071849', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', whiteSpace: 'nowrap' }
 }
 
 function Pedidos() {
@@ -440,7 +559,9 @@ Grupo Tekc agradece su preferencia.
   })
 
   return (
-    <div style={styles.page}>
+    <div className="pedidos-page" style={styles.page}>
+      <style>{RESPONSIVE_CSS}</style>
+
       <div style={styles.header}>
         <button
           style={styles.backButton}
@@ -477,18 +598,18 @@ Grupo Tekc agradece su preferencia.
 
       {!cliente ? (
         <div style={styles.listaClientesBox}>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '12px' }}>
+          <div className="pedidos-toolbar">
             <input
               type="text"
-              style={styles.filtroInput}
+              className="pedidos-filtro"
               placeholder="Buscar cliente, tienda o folio de nota..."
               value={filtroCliente}
               onChange={e => setFiltroCliente(e.target.value)}
             />
             <button
               type="button"
+              className="pedidos-btn-refresh"
               onClick={() => cargarClientesCredito(filtroCliente)}
-              style={{ padding: '10px 14px', borderRadius: '6px', border: '1px solid #071849', background: '#fff', color: '#071849', cursor: 'pointer' }}
             >
               Actualizar semáforo
             </button>
@@ -499,76 +620,87 @@ Grupo Tekc agradece su preferencia.
           ) : clientesFiltrados.length === 0 ? (
             <p>No se encontraron clientes con ese filtro.</p>
           ) : (
-            clientesFiltrados.map(c => {
-              const estado = c.estado_credito || 'normal'
-              const cfg = ESTILOS_SEMAFORO[estado] || ESTILOS_SEMAFORO.normal
-              const saldoFmt = Number(c.saldo_pendiente_total || 0).toLocaleString('es-MX', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-              })
+            <>
+              <div className="pedidos-header-grid">
+                <div>Tienda / Cliente</div>
+                <div style={{ textAlign: 'center' }}>Notas pend.</div>
+                <div style={{ textAlign: 'right' }}>Saldo pend.</div>
+                <div>Folios</div>
+                <div style={{ textAlign: 'right' }}>Estado</div>
+              </div>
 
-              return (
-                <div
-                  key={c.id_cliente}
-                  onClick={() => seleccionarClienteConReglas(c)}
-                  style={{
-                    ...styles.clienteRow,
-                    backgroundColor: cfg.backgroundColor,
-                    border: cfg.border
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 'bold', color: '#071849', fontSize: '15px' }}>
-                      {c.nombre_tienda || 'SIN TIENDA'}
+              {clientesFiltrados.map(c => {
+                const estado = c.estado_credito || 'normal'
+                const cfg = ESTILOS_SEMAFORO[estado] || ESTILOS_SEMAFORO.normal
+                const saldoFmt = Number(c.saldo_pendiente_total || 0).toLocaleString('es-MX', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2
+                })
+
+                return (
+                  <div
+                    key={c.id_cliente}
+                    className="pedidos-row"
+                    onClick={() => seleccionarClienteConReglas(c)}
+                    style={{
+                      backgroundColor: cfg.backgroundColor,
+                      border: cfg.border
+                    }}
+                  >
+                    <div className="pedidos-cliente-col" style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 'bold', color: '#071849', fontSize: '14px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {c.nombre_tienda || 'SIN TIENDA'}
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#333', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {c.nombre_completo || c.nombre}
+                      </div>
                     </div>
-                    <div style={{ fontSize: '13px', color: '#333', marginTop: '2px' }}>
-                      {c.nombre_completo || c.nombre}
+
+                    <div className="pedidos-num" style={{ fontSize: '13px', color: '#222', textAlign: 'center' }}>
+                      <span className="pedidos-cell-label">Notas pend.</span>
+                      <strong>{c.total_notas_pendientes || 0}</strong>
                     </div>
-                  </div>
 
-                  <div style={{ fontSize: '13px', color: '#222' }}>
-                    <div style={{ fontSize: '11px', color: '#555' }}>Notas pend.</div>
-                    <strong>{c.total_notas_pendientes || 0}</strong>
-                  </div>
+                    <div className="pedidos-num" style={{ fontSize: '13px', color: '#222', textAlign: 'right' }}>
+                      <span className="pedidos-cell-label">Saldo pend.</span>
+                      <strong>${saldoFmt}</strong>
+                    </div>
 
-                  <div style={{ fontSize: '13px', color: '#222' }}>
-                    <div style={{ fontSize: '11px', color: '#555' }}>Saldo pend.</div>
-                    <strong>${saldoFmt}</strong>
-                  </div>
+                    <div className="pedidos-folios-col" style={{ fontSize: '12px', color: '#222', minWidth: 0, overflowWrap: 'anywhere' }}>
+                      <span className="pedidos-cell-label">Folios</span>
+                      <span>{c.folios_notas || '—'}</span>
+                    </div>
 
-                  <div style={{ fontSize: '13px', color: '#222', wordBreak: 'break-word' }}>
-                    <div style={{ fontSize: '11px', color: '#555' }}>Folios</div>
-                    <span>{c.folios_notas || '—'}</span>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end' }}>
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        color: '#fff',
-                        backgroundColor: cfg.badgeBg,
-                        padding: '5px 10px',
-                        borderRadius: '999px',
-                        whiteSpace: 'nowrap'
-                      }}
-                    >
-                      {cfg.badgeText}
-                    </span>
-
-                    {estado === 'rojo' && (
-                      <button
-                        type="button"
-                        disabled={habilitandoId === c.id_cliente}
-                        onClick={(e) => handleHabilitarCliente(e, c)}
-                        style={styles.btnHabilitar}
+                    <div className="pedidos-actions">
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          color: '#fff',
+                          backgroundColor: cfg.badgeBg,
+                          padding: '5px 10px',
+                          borderRadius: '999px',
+                          whiteSpace: 'nowrap'
+                        }}
                       >
-                        {habilitandoId === c.id_cliente ? 'Habilitando...' : 'Habilitar'}
-                      </button>
-                    )}
+                        {cfg.badgeText}
+                      </span>
+
+                      {estado === 'rojo' && (
+                        <button
+                          type="button"
+                          disabled={habilitandoId === c.id_cliente}
+                          onClick={(e) => handleHabilitarCliente(e, c)}
+                          style={styles.btnHabilitar}
+                        >
+                          {habilitandoId === c.id_cliente ? 'Habilitando...' : 'Habilitar'}
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )
-            })
+                )
+              })}
+            </>
           )}
         </div>
       ) : (
@@ -592,6 +724,7 @@ Grupo Tekc agradece su preferencia.
           <div style={styles.section}>
             <label style={styles.label}><strong>Encargado de este pedido</strong></label>
             <select
+              className="pedidos-field"
               style={styles.field}
               value={idVendedor}
               onChange={e => setIdVendedor(e.target.value)}
@@ -608,6 +741,7 @@ Grupo Tekc agradece su preferencia.
           <div style={styles.section}>
             <label style={styles.label}><strong>Indica el tipo de pedido</strong></label>
             <select
+              className="pedidos-field"
               style={styles.field}
               value={tipoPedido}
               onChange={e => {
@@ -640,6 +774,7 @@ Grupo Tekc agradece su preferencia.
               <label style={styles.label}>Especifique los días de crédito otorgados.</label>
               <input
                 type="number"
+                className="pedidos-field"
                 style={styles.field}
                 value={diasCredito}
                 onChange={e => setDiasCredito(Number(e.target.value))}
@@ -654,13 +789,15 @@ Grupo Tekc agradece su preferencia.
                 border: '1px solid #8B1E1E',
                 borderRadius: '8px',
                 marginBottom: '15px',
-                backgroundColor: '#fffafa'
+                backgroundColor: '#fffafa',
+                maxWidth: '520px'
               }}
             >
               <div style={styles.section}>
                 <label style={styles.label}>Ingrese el número de folio</label>
                 <input
                   type="text"
+                  className="pedidos-field"
                   style={styles.field}
                   placeholder="Ej. 7755"
                   value={folio}
@@ -671,6 +808,7 @@ Grupo Tekc agradece su preferencia.
               <div style={styles.section}>
                 <label style={styles.label}>Método de pago *</label>
                 <select
+                  className="pedidos-field"
                   style={styles.field}
                   value={metodoPago}
                   onChange={e => {
@@ -691,6 +829,7 @@ Grupo Tekc agradece su preferencia.
                 <div style={styles.section}>
                   <label style={styles.label}>Cuenta destino *</label>
                   <select
+                    className="pedidos-field"
                     style={styles.field}
                     value={cuentaDestino}
                     onChange={e => setCuentaDestino(e.target.value)}
@@ -708,6 +847,7 @@ Grupo Tekc agradece su preferencia.
               <div style={styles.section}>
                 <label style={styles.label}>-- Selecciona quién recibio el pago -- *</label>
                 <select
+                  className="pedidos-field"
                   style={styles.field}
                   value={quienEntrega}
                   onChange={e => setQuienEntrega(e.target.value)}
@@ -747,19 +887,11 @@ Grupo Tekc agradece su preferencia.
                 display: 'flex',
                 justifyContent: 'center',
                 alignItems: 'center',
+                padding: '12px',
                 zIndex: 9999
               }}
             >
-              <div
-                style={{
-                  background: '#fff',
-                  padding: 20,
-                  borderRadius: 10,
-                  width: 500,
-                  maxHeight: '80vh',
-                  overflowY: 'auto'
-                }}
-              >
+              <div className="pedidos-modal-card">
                 <img
                   src={logo}
                   alt=""
@@ -821,76 +953,78 @@ Grupo Tekc agradece su preferencia.
 
                 <hr />
 
-                <table
-                  style={{
-                    width: '100%',
-                    borderCollapse: 'collapse',
-                    marginTop: 10
-                  }}
-                >
-                  <thead>
-                    <tr>
-                      <th style={{ border: '1px solid #ddd', padding: 8 }}>
-                        Producto
-                      </th>
-                      <th style={{ border: '1px solid #ddd', padding: 8 }}>
-                        Cantidad
-                      </th>
-                      <th style={{ border: '1px solid #ddd', padding: 8 }}>
-                        Precio
-                      </th>
-                      <th style={{ border: '1px solid #ddd', padding: 8 }}>
-                        Importe
-                      </th>
-                    </tr>
-                  </thead>
+                <div style={{ overflowX: 'auto' }}>
+                  <table
+                    style={{
+                      width: '100%',
+                      borderCollapse: 'collapse',
+                      marginTop: 10
+                    }}
+                  >
+                    <thead>
+                      <tr>
+                        <th style={{ border: '1px solid #ddd', padding: 8 }}>
+                          Producto
+                        </th>
+                        <th style={{ border: '1px solid #ddd', padding: 8 }}>
+                          Cantidad
+                        </th>
+                        <th style={{ border: '1px solid #ddd', padding: 8 }}>
+                          Precio
+                        </th>
+                        <th style={{ border: '1px solid #ddd', padding: 8 }}>
+                          Importe
+                        </th>
+                      </tr>
+                    </thead>
 
-                  <tbody>
-                    {productos
-                      .filter(p => Number(p.cantidad) > 0)
-                      .map(p => (
-                        <tr key={p.id_producto}>
-                          <td style={{ border: '1px solid #ddd', padding: 8 }}>
-                            {p.nombre}
-                          </td>
+                    <tbody>
+                      {productos
+                        .filter(p => Number(p.cantidad) > 0)
+                        .map(p => (
+                          <tr key={p.id_producto}>
+                            <td style={{ border: '1px solid #ddd', padding: 8 }}>
+                              {p.nombre}
+                            </td>
 
-                          <td
-                            style={{
-                              border: '1px solid #ddd',
-                              padding: 8,
-                              textAlign: 'center'
-                            }}
-                          >
-                            {p.cantidad}
-                          </td>
+                            <td
+                              style={{
+                                border: '1px solid #ddd',
+                                padding: 8,
+                                textAlign: 'center'
+                              }}
+                            >
+                              {p.cantidad}
+                            </td>
 
-                          <td
-                            style={{
-                              border: '1px solid #ddd',
-                              padding: 8,
-                              textAlign: 'right'
-                            }}
-                          >
-                            ${Number(p.precio).toFixed(2)}
-                          </td>
+                            <td
+                              style={{
+                                border: '1px solid #ddd',
+                                padding: 8,
+                                textAlign: 'right'
+                              }}
+                            >
+                              ${Number(p.precio).toFixed(2)}
+                            </td>
 
-                          <td
-                            style={{
-                              border: '1px solid #ddd',
-                              padding: 8,
-                              textAlign: 'right'
-                            }}
-                          >
-                            $
-                            {(
-                              Number(p.cantidad) *
-                              Number(p.precio)
-                            ).toFixed(2)}
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
+                            <td
+                              style={{
+                                border: '1px solid #ddd',
+                                padding: 8,
+                                textAlign: 'right'
+                              }}
+                            >
+                              $
+                              {(
+                                Number(p.cantidad) *
+                                Number(p.precio)
+                              ).toFixed(2)}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
 
                 <h3
                   style={{
@@ -972,6 +1106,7 @@ Grupo Tekc agradece su preferencia.
                     marginTop: 20,
                     display: 'flex',
                     justifyContent: 'flex-end',
+                    flexWrap: 'wrap',
                     gap: 10
                   }}
                 >
