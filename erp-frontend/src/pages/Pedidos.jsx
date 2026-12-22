@@ -21,6 +21,33 @@ const CUENTAS_DESTINO = [
   { value: 'natanael', label: 'Natanael' }
 ]
 
+const ESTILOS_SEMAFORO = {
+  rojo: {
+    backgroundColor: '#fde8e8',
+    border: '1px solid #f5b7b1',
+    badgeBg: '#c0392b',
+    badgeText: 'Bloqueado'
+  },
+  azul: {
+    backgroundColor: '#e3f2fd',
+    border: '1px solid #90caf9',
+    badgeBg: '#1565c0',
+    badgeText: 'Habilitado (1 pedido)'
+  },
+  amarillo: {
+    backgroundColor: '#fff9db',
+    border: '1px solid #ffe066',
+    badgeBg: '#b7791f',
+    badgeText: 'Saldo >= $80,000'
+  },
+  normal: {
+    backgroundColor: '#ffffff',
+    border: '1px solid #e5e7eb',
+    badgeBg: '#4a5568',
+    badgeText: 'Normal'
+  }
+}
+
 const styles = {
   page: { backgroundColor: '#ffffff', minHeight: '100vh', padding: '20px', fontFamily: 'Arial, sans-serif' },
   header: { marginBottom: '20px' },
@@ -32,7 +59,11 @@ const styles = {
   field: { width: '260px', padding: '8px 10px', fontSize: '14px', borderRadius: '6px', border: '1px solid #8B1E1E', boxSizing: 'border-box' },
   clienteTexto: { fontSize: '14px', marginBottom: '15px' },
   total: { marginTop: '15px', color: '#071849' },
-  guardar: { marginTop: '10px', padding: '10px 16px', fontSize: '14px', backgroundColor: '#8B1E1E', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }
+  guardar: { marginTop: '10px', padding: '10px 16px', fontSize: '14px', backgroundColor: '#8B1E1E', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' },
+  listaClientesBox: { marginTop: '18px', maxWidth: '920px' },
+  filtroInput: { width: '100%', maxWidth: '420px', padding: '9px 12px', fontSize: '14px', borderRadius: '6px', border: '1px solid #cbd5e0', marginBottom: '12px', boxSizing: 'border-box' },
+  clienteRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '12px 14px', borderRadius: '8px', marginBottom: '8px', cursor: 'pointer' },
+  btnHabilitar: { padding: '7px 12px', fontSize: '12px', fontWeight: 'bold', backgroundColor: '#071849', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', whiteSpace: 'nowrap' }
 }
 
 function Pedidos() {
@@ -54,6 +85,12 @@ function Pedidos() {
   const navigate = useNavigate()
   const [mensajeLento, setMensajeLento] = useState(false)
 
+  // Estados para semáforo de crédito y habilitación
+  const [clientesCredito, setClientesCredito] = useState([])
+  const [filtroCliente, setFiltroCliente] = useState('')
+  const [cargandoCredito, setCargandoCredito] = useState(false)
+  const [habilitandoId, setHabilitandoId] = useState(null)
+
   // Estados para "Pedido ya pagado"
   const [yaPagado, setYaPagado] = useState(false)
   const [folio, setFolio] = useState('')
@@ -67,6 +104,39 @@ function Pedidos() {
     setMetodoPago('')
     setCuentaDestino('')
     setQuienEntrega('')
+  }
+
+  // ================= CARGAR SEMÁFORO DE CRÉDITO =================
+  const cargarClientesCredito = async (busqueda = '') => {
+    setCargandoCredito(true)
+    try {
+      const url = busqueda.trim()
+        ? `${API}/clientes/credito-pedidos?q=${encodeURIComponent(busqueda.trim())}`
+        : `${API}/clientes/credito-pedidos`
+
+      const res = await fetch(url)
+      if (!res.ok) throw new Error('No se pudo cargar el semáforo de crédito')
+      const data = await res.json()
+      setClientesCredito(Array.isArray(data) ? data : [])
+    } catch (error) {
+      console.error(error)
+      try {
+        const resFallback = await fetch(`${API}/clientes`)
+        const base = await resFallback.json()
+        setClientesCredito(
+          (Array.isArray(base) ? base : []).map(c => ({
+            ...c,
+            estado_credito: 'normal',
+            total_notas_pendientes: 0,
+            saldo_pendiente_total: 0
+          }))
+        )
+      } catch (errFallback) {
+        console.error(errFallback)
+      }
+    } finally {
+      setCargandoCredito(false)
+    }
   }
 
   // ================= CARGAR CATÁLOGOS =================
@@ -90,6 +160,7 @@ function Pedidos() {
     }
 
     cargarDatos()
+    cargarClientesCredito()
   }, [])
 
   useEffect(() => {
@@ -114,6 +185,75 @@ function Pedidos() {
 
     cargarProductosCliente()
   }, [cliente])
+
+  // ================= SELECCIÓN CON REGLAS DE CRÉDITO =================
+  const seleccionarClienteConReglas = async (clienteBase) => {
+    let info = clienteBase
+
+    if (!info.estado_credito) {
+      const match = clientesCredito.find(
+        x => Number(x.id_cliente) === Number(clienteBase.id_cliente)
+      )
+      if (match) info = { ...clienteBase, ...match }
+    }
+
+    const estado = info.estado_credito || 'normal'
+
+    if (estado === 'rojo') {
+      alert(
+        '⚠️ Favor de comunicarse con el programador para habilitar la creación de pedidos de dicho cliente.'
+      )
+      return
+    }
+
+    if (estado === 'amarillo') {
+      const saldoFmt = Number(info.saldo_pendiente_total || 0).toLocaleString('es-MX', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      })
+      const ok = window.confirm(
+        `Este cliente tiene un saldo pendiente de $${saldoFmt} ¿está seguro de que desea crear un pedido nuevo para este cliente?`
+      )
+      if (!ok) return
+    }
+
+    setCliente(info)
+    setIdRuta(info.id_ruta || '')
+    resetEstadosYaPagado()
+  }
+
+  // ================= HABILITAR 1 PEDIDO (BloqCli#01_) =================
+  const handleHabilitarCliente = async (e, c) => {
+    e.stopPropagation()
+
+    const password = window.prompt('Ingrese la contraseña para habilitar pedidos:')
+    if (!password) return
+
+    const confirmar = window.confirm('¿Está seguro de habilitar a este cliente para 1 pedido?')
+    if (!confirmar) return
+
+    setHabilitandoId(c.id_cliente)
+    try {
+      const res = await fetch(`${API}/clientes/${c.id_cliente}/habilitar-pedido`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      })
+
+      const data = await res.json()
+      if (!res.ok) {
+        alert(`❌ ${data.error || 'No se pudo habilitar el cliente'}`)
+        return
+      }
+
+      alert('✅ Cliente habilitado para 1 solo pedido (marcado en azul).')
+      await cargarClientesCredito(filtroCliente)
+    } catch (err) {
+      alert(`❌ ${err.message}`)
+    } finally {
+      setHabilitandoId(null)
+    }
+  }
 
   const validarDatosYaPagado = () => {
     if (!yaPagado) return true
@@ -241,6 +381,9 @@ function Pedidos() {
       const data = await res.json()
 
       if (!res.ok) {
+        if (res.status === 403 && data.code === 'CLIENTE_BLOQUEADO') {
+          throw new Error(`⚠️ ${data.error}`)
+        }
         throw new Error(data.error || 'Error al guardar')
       }
 
@@ -284,6 +427,16 @@ Grupo Tekc agradece su preferencia.
     window.location.assign(url)
   }
 
+  const clientesFiltrados = clientesCredito.filter(c => {
+    const q = filtroCliente.trim().toLowerCase()
+    if (!q) return true
+    return (
+      String(c.nombre_completo || c.nombre || '').toLowerCase().includes(q) ||
+      String(c.nombre_tienda || '').toLowerCase().includes(q) ||
+      String(c.folios_notas || '').toLowerCase().includes(q)
+    )
+  })
+
   return (
     <div style={styles.page}>
       <div style={styles.header}>
@@ -306,6 +459,7 @@ Grupo Tekc agradece su preferencia.
               setPedidoUrl('')
               setGuardandoPedido(false)
               setMensajeLento(false)
+              cargarClientesCredito(filtroCliente)
             } else {
               navigate('/')
             }
@@ -320,13 +474,92 @@ Grupo Tekc agradece su preferencia.
       <h2 style={styles.title}>CREA UN NUEVO PEDIDO</h2>
 
       {!cliente ? (
-        <Buscador
-          onSelectCliente={(c) => {
-            setCliente(c)
-            setIdRuta(c.id_ruta || '')
-            resetEstadosYaPagado()
-          }}
-        />
+        <>
+          <Buscador onSelectCliente={seleccionarClienteConReglas} />
+
+          <div style={styles.listaClientesBox}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '10px' }}>
+              <input
+                type="text"
+                style={{ ...styles.filtroInput, marginBottom: 0 }}
+                placeholder="Filtrar lista por cliente, tienda o folio..."
+                value={filtroCliente}
+                onChange={e => setFiltroCliente(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => cargarClientesCredito(filtroCliente)}
+                style={{ padding: '9px 14px', borderRadius: '6px', border: '1px solid #071849', background: '#fff', color: '#071849', cursor: 'pointer' }}
+              >
+                Actualizar semáforo
+              </button>
+            </div>
+
+            {cargandoCredito ? (
+              <p>Cargando estado de clientes...</p>
+            ) : (
+              clientesFiltrados.map(c => {
+                const estado = c.estado_credito || 'normal'
+                const cfg = ESTILOS_SEMAFORO[estado] || ESTILOS_SEMAFORO.normal
+                const saldoFmt = Number(c.saldo_pendiente_total || 0).toLocaleString('es-MX', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2
+                })
+
+                return (
+                  <div
+                    key={c.id_cliente}
+                    onClick={() => seleccionarClienteConReglas(c)}
+                    style={{
+                      ...styles.clienteRow,
+                      backgroundColor: cfg.backgroundColor,
+                      border: cfg.border
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 'bold', color: '#071849' }}>
+                        {c.nombre_tienda || 'SIN TIENDA'}{' '}
+                        <span style={{ fontWeight: 'normal', color: '#333' }}>
+                          — {c.nombre_completo || c.nombre}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#444', marginTop: '3px' }}>
+                        Notas pendientes: <strong>{c.total_notas_pendientes || 0}</strong> | Saldo: <strong>${saldoFmt}</strong>
+                        {c.folios_notas ? ` | Folios: ${c.folios_notas}` : ''}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          color: '#fff',
+                          backgroundColor: cfg.badgeBg,
+                          padding: '4px 8px',
+                          borderRadius: '999px',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        {cfg.badgeText}
+                      </span>
+
+                      {estado === 'rojo' && (
+                        <button
+                          type="button"
+                          disabled={habilitandoId === c.id_cliente}
+                          onClick={(e) => handleHabilitarCliente(e, c)}
+                          style={styles.btnHabilitar}
+                        >
+                          {habilitandoId === c.id_cliente ? 'Habilitando...' : 'Habilitar'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </div>
+        </>
       ) : (
         <>
           <div style={styles.clienteTexto}>
