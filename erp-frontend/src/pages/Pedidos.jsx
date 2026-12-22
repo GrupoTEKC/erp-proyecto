@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import logo from '../assets/TRANSPARENTE.png'
-import Buscador from '../components/Buscador'
 import ProductosPedido from '../components/ProductosPedido'
 
 const API = 'https://erp-proyecto-production.up.railway.app'
@@ -60,10 +59,10 @@ const styles = {
   clienteTexto: { fontSize: '14px', marginBottom: '15px' },
   total: { marginTop: '15px', color: '#071849' },
   guardar: { marginTop: '10px', padding: '10px 16px', fontSize: '14px', backgroundColor: '#8B1E1E', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' },
-  listaClientesBox: { marginTop: '18px', maxWidth: '920px' },
-  filtroInput: { width: '100%', maxWidth: '420px', padding: '9px 12px', fontSize: '14px', borderRadius: '6px', border: '1px solid #cbd5e0', marginBottom: '12px', boxSizing: 'border-box' },
-  clienteRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '12px 14px', borderRadius: '8px', marginBottom: '8px', cursor: 'pointer' },
-  btnHabilitar: { padding: '7px 12px', fontSize: '12px', fontWeight: 'bold', backgroundColor: '#071849', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', whiteSpace: 'nowrap' }
+  listaClientesBox: { marginTop: '14px', width: '100%', maxWidth: '1180px' },
+  filtroInput: { width: '100%', maxWidth: '520px', padding: '10px 12px', fontSize: '14px', borderRadius: '6px', border: '1px solid #cbd5e0', boxSizing: 'border-box' },
+  clienteRow: { display: 'grid', gridTemplateColumns: 'minmax(240px, 1.4fr) minmax(110px, 0.7fr) minmax(140px, 0.9fr) minmax(180px, 1.5fr) auto', alignItems: 'center', gap: '14px', padding: '14px 16px', borderRadius: '8px', marginBottom: '8px', cursor: 'pointer' },
+  btnHabilitar: { padding: '8px 14px', fontSize: '12px', fontWeight: 'bold', backgroundColor: '#071849', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', whiteSpace: 'nowrap' }
 }
 
 function Pedidos() {
@@ -217,7 +216,10 @@ function Pedidos() {
       if (!ok) return
     }
 
-    setCliente(info)
+    setCliente({
+      ...info,
+      nombre: info.nombre || info.nombre_completo || ''
+    })
     setIdRuta(info.id_ruta || '')
     resetEstadosYaPagado()
   }
@@ -474,92 +476,101 @@ Grupo Tekc agradece su preferencia.
       <h2 style={styles.title}>CREA UN NUEVO PEDIDO</h2>
 
       {!cliente ? (
-        <>
-          <Buscador onSelectCliente={seleccionarClienteConReglas} />
+        <div style={styles.listaClientesBox}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '12px' }}>
+            <input
+              type="text"
+              style={styles.filtroInput}
+              placeholder="Buscar cliente, tienda o folio de nota..."
+              value={filtroCliente}
+              onChange={e => setFiltroCliente(e.target.value)}
+            />
+            <button
+              type="button"
+              onClick={() => cargarClientesCredito(filtroCliente)}
+              style={{ padding: '10px 14px', borderRadius: '6px', border: '1px solid #071849', background: '#fff', color: '#071849', cursor: 'pointer' }}
+            >
+              Actualizar semáforo
+            </button>
+          </div>
 
-          <div style={styles.listaClientesBox}>
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '10px' }}>
-              <input
-                type="text"
-                style={{ ...styles.filtroInput, marginBottom: 0 }}
-                placeholder="Filtrar lista por cliente, tienda o folio..."
-                value={filtroCliente}
-                onChange={e => setFiltroCliente(e.target.value)}
-              />
-              <button
-                type="button"
-                onClick={() => cargarClientesCredito(filtroCliente)}
-                style={{ padding: '9px 14px', borderRadius: '6px', border: '1px solid #071849', background: '#fff', color: '#071849', cursor: 'pointer' }}
-              >
-                Actualizar semáforo
-              </button>
-            </div>
+          {cargandoCredito ? (
+            <p>Cargando estado de clientes...</p>
+          ) : clientesFiltrados.length === 0 ? (
+            <p>No se encontraron clientes con ese filtro.</p>
+          ) : (
+            clientesFiltrados.map(c => {
+              const estado = c.estado_credito || 'normal'
+              const cfg = ESTILOS_SEMAFORO[estado] || ESTILOS_SEMAFORO.normal
+              const saldoFmt = Number(c.saldo_pendiente_total || 0).toLocaleString('es-MX', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+              })
 
-            {cargandoCredito ? (
-              <p>Cargando estado de clientes...</p>
-            ) : (
-              clientesFiltrados.map(c => {
-                const estado = c.estado_credito || 'normal'
-                const cfg = ESTILOS_SEMAFORO[estado] || ESTILOS_SEMAFORO.normal
-                const saldoFmt = Number(c.saldo_pendiente_total || 0).toLocaleString('es-MX', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2
-                })
-
-                return (
-                  <div
-                    key={c.id_cliente}
-                    onClick={() => seleccionarClienteConReglas(c)}
-                    style={{
-                      ...styles.clienteRow,
-                      backgroundColor: cfg.backgroundColor,
-                      border: cfg.border
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 'bold', color: '#071849' }}>
-                        {c.nombre_tienda || 'SIN TIENDA'}{' '}
-                        <span style={{ fontWeight: 'normal', color: '#333' }}>
-                          — {c.nombre_completo || c.nombre}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: '12px', color: '#444', marginTop: '3px' }}>
-                        Notas pendientes: <strong>{c.total_notas_pendientes || 0}</strong> | Saldo: <strong>${saldoFmt}</strong>
-                        {c.folios_notas ? ` | Folios: ${c.folios_notas}` : ''}
-                      </div>
+              return (
+                <div
+                  key={c.id_cliente}
+                  onClick={() => seleccionarClienteConReglas(c)}
+                  style={{
+                    ...styles.clienteRow,
+                    backgroundColor: cfg.backgroundColor,
+                    border: cfg.border
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 'bold', color: '#071849', fontSize: '15px' }}>
+                      {c.nombre_tienda || 'SIN TIENDA'}
                     </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          color: '#fff',
-                          backgroundColor: cfg.badgeBg,
-                          padding: '4px 8px',
-                          borderRadius: '999px',
-                          whiteSpace: 'nowrap'
-                        }}
-                      >
-                        {cfg.badgeText}
-                      </span>
-
-                      {estado === 'rojo' && (
-                        <button
-                          type="button"
-                          disabled={habilitandoId === c.id_cliente}
-                          onClick={(e) => handleHabilitarCliente(e, c)}
-                          style={styles.btnHabilitar}
-                        >
-                          {habilitandoId === c.id_cliente ? 'Habilitando...' : 'Habilitar'}
-                        </button>
-                      )}
+                    <div style={{ fontSize: '13px', color: '#333', marginTop: '2px' }}>
+                      {c.nombre_completo || c.nombre}
                     </div>
                   </div>
-                )
-              })
-            )}
-          </div>
-        </>
+
+                  <div style={{ fontSize: '13px', color: '#222' }}>
+                    <div style={{ fontSize: '11px', color: '#555' }}>Notas pend.</div>
+                    <strong>{c.total_notas_pendientes || 0}</strong>
+                  </div>
+
+                  <div style={{ fontSize: '13px', color: '#222' }}>
+                    <div style={{ fontSize: '11px', color: '#555' }}>Saldo pend.</div>
+                    <strong>${saldoFmt}</strong>
+                  </div>
+
+                  <div style={{ fontSize: '13px', color: '#222', wordBreak: 'break-word' }}>
+                    <div style={{ fontSize: '11px', color: '#555' }}>Folios</div>
+                    <span>{c.folios_notas || '—'}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end' }}>
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        color: '#fff',
+                        backgroundColor: cfg.badgeBg,
+                        padding: '5px 10px',
+                        borderRadius: '999px',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      {cfg.badgeText}
+                    </span>
+
+                    {estado === 'rojo' && (
+                      <button
+                        type="button"
+                        disabled={habilitandoId === c.id_cliente}
+                        onClick={(e) => handleHabilitarCliente(e, c)}
+                        style={styles.btnHabilitar}
+                      >
+                        {habilitandoId === c.id_cliente ? 'Habilitando...' : 'Habilitar'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
+            })
+          )}
+        </div>
       ) : (
         <>
           <div style={styles.clienteTexto}>
