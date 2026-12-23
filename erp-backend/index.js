@@ -28,6 +28,7 @@ const CREDITO_UMBRAL_BLOQUEO = 200000
 const CREDITO_UMBRAL_AVISO = 80000
 const CREDITO_ID_VENTA_BODEGA = 234
 const CREDITO_PASSWORD_HAB = process.env.BLOQ_CLI_PASS || 'BloqCli#01_'
+const CREDITO_USUARIO_HAB = process.env.BLOQ_CLI_USER || 'AdminHab!1'
 const CREDITO_MSG_BLOQUEO =
   'Favor de comunicarse con el programador para habilitar la creación de pedidos de dicho cliente.'
 
@@ -158,12 +159,16 @@ app.get('/clientes/credito-pedidos', async (req, res) => {
 })
 
 
-// 2. Habilitar cliente para 1 solo pedido (requiere BloqCli#01_)
+// 2. Habilitar cliente para 1 solo pedido (requiere AdminHab!1 y BloqCli#01_)
 app.post('/clientes/:id_cliente/habilitar-pedido', async (req, res) => {
   const conn = await db.getConnection()
   try {
     const { id_cliente } = req.params
-    const { password, motivo } = req.body || {}
+    const { usuario, password, motivo } = req.body || {}
+
+    if (!usuario || String(usuario).trim() !== CREDITO_USUARIO_HAB) {
+      return res.status(401).json({ error: 'Usuario incorrecto' })
+    }
 
     if (!password || password !== CREDITO_PASSWORD_HAB) {
       return res.status(401).json({ error: 'Contraseña incorrecta' })
@@ -191,7 +196,7 @@ app.post('/clientes/:id_cliente/habilitar-pedido', async (req, res) => {
       `INSERT INTO cliente_habilitacion_pedidos
         (id_cliente, habilitado_una_vez, motivo, activo)
        VALUES (?, 1, ?, 1)`,
-      [id_cliente, motivo || 'Habilitación manual de 1 pedido']
+      [id_cliente, motivo || `Habilitación manual de 1 pedido (${String(usuario).trim()})`]
     )
 
     await conn.commit()
