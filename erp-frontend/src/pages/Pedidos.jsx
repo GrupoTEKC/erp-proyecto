@@ -208,6 +208,9 @@ function Pedidos() {
   const [filtroCliente, setFiltroCliente] = useState('')
   const [cargandoCredito, setCargandoCredito] = useState(false)
   const [habilitandoId, setHabilitandoId] = useState(null)
+  const [modalHabilitarCliente, setModalHabilitarCliente] = useState(null)
+  const [usuarioHabilitar, setUsuarioHabilitar] = useState('')
+  const [passwordHabilitar, setPasswordHabilitar] = useState('')
 
   // Estados para "Pedido ya pagado"
   const [yaPagado, setYaPagado] = useState(false)
@@ -343,30 +346,39 @@ function Pedidos() {
     resetEstadosYaPagado()
   }
 
-
-  // ================= HABILITAR 1 PEDIDO (AdminHab!1 / BloqCli#01_) =================
-  const handleHabilitarCliente = async (e, c) => {
+  // ================= HABILITAR 1 PEDIDO (MODAL PARA PASSWORD MANAGER) =================
+  const handleHabilitarCliente = (e, c) => {
     e.stopPropagation()
+    setUsuarioHabilitar('')
+    setPasswordHabilitar('')
+    setModalHabilitarCliente(c)
+  }
 
-    const usuario = window.prompt('Ingrese el usuario para habilitar pedidos:')
-    if (usuario === null) return
-    if (usuario.trim() !== 'AdminHab!1') {
-      alert('❌ Usuario incorrecto.')
+  const confirmarHabilitacionModal = async (e) => {
+    e.preventDefault()
+    if (!modalHabilitarCliente) return
+
+    const usuarioLimpio = usuarioHabilitar.trim()
+    if (!usuarioLimpio) {
+      alert('❌ Ingrese el usuario.')
       return
     }
-
-    const password = window.prompt('Ingrese la contraseña para habilitar pedidos:')
-    if (!password) return
+    if (!passwordHabilitar) {
+      alert('❌ Ingrese la contraseña.')
+      return
+    }
 
     const confirmar = window.confirm('¿Está seguro de habilitar a este cliente para 1 pedido?')
     if (!confirmar) return
 
-    setHabilitandoId(c.id_cliente)
+    const clienteObjetivo = modalHabilitarCliente
+    setHabilitandoId(clienteObjetivo.id_cliente)
+
     try {
-      const res = await fetch(`${API}/clientes/${c.id_cliente}/habilitar-pedido`, {
+      const res = await fetch(`${API}/clientes/${clienteObjetivo.id_cliente}/habilitar-pedido`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ usuario: usuario.trim(), password })
+        body: JSON.stringify({ usuario: usuarioLimpio, password: passwordHabilitar })
       })
 
       const data = await res.json()
@@ -375,6 +387,9 @@ function Pedidos() {
         return
       }
 
+      setModalHabilitarCliente(null)
+      setUsuarioHabilitar('')
+      setPasswordHabilitar('')
       alert('✅ Cliente habilitado para 1 solo pedido (marcado en azul).')
       await cargarClientesCredito(filtroCliente)
     } catch (err) {
@@ -383,8 +398,7 @@ function Pedidos() {
       setHabilitandoId(null)
     }
   }
-  
-  
+
   const validarDatosYaPagado = () => {
     if (!yaPagado) return true
 
@@ -1173,6 +1187,94 @@ Grupo Tekc agradece su preferencia.
             </div>
           )}
         </>
+      )}
+
+      {modalHabilitarCliente && (
+        <div
+          onClick={() => !habilitandoId && setModalHabilitarCliente(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.5)',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: '12px',
+            zIndex: 10000
+          }}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={confirmarHabilitacionModal}
+            autoComplete="on"
+            style={{
+              background: '#fff',
+              padding: '20px',
+              borderRadius: '10px',
+              width: '100%',
+              maxWidth: '400px',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.2)'
+            }}
+          >
+            <h3 style={{ marginTop: 0, color: '#071849' }}>Habilitar 1 pedido</h3>
+            <p style={{ fontSize: '13px', color: '#444', marginTop: 0 }}>
+              <strong>{modalHabilitarCliente.nombre_tienda || 'SIN TIENDA'}</strong> —{' '}
+              {modalHabilitarCliente.nombre_completo || modalHabilitarCliente.nombre}
+            </p>
+
+            <div style={styles.section}>
+              <label style={styles.label}>Usuario</label>
+              <input
+                type="text"
+                name="username"
+                autoComplete="username"
+                value={usuarioHabilitar}
+                onChange={(e) => setUsuarioHabilitar(e.target.value)}
+                placeholder="AdminHab!1"
+                style={{ ...styles.field, width: '100%' }}
+                required
+              />
+            </div>
+
+            <div style={styles.section}>
+              <label style={styles.label}>Contraseña</label>
+              <input
+                type="password"
+                name="password"
+                autoComplete="current-password"
+                value={passwordHabilitar}
+                onChange={(e) => setPasswordHabilitar(e.target.value)}
+                style={{ ...styles.field, width: '100%' }}
+                required
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '16px' }}>
+              <button
+                type="button"
+                disabled={habilitandoId === modalHabilitarCliente.id_cliente}
+                onClick={() => setModalHabilitarCliente(null)}
+                style={{
+                  padding: '9px 14px',
+                  borderRadius: '6px',
+                  border: '1px solid #cbd5e0',
+                  background: '#fff',
+                  color: '#333',
+                  cursor: 'pointer'
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={habilitandoId === modalHabilitarCliente.id_cliente}
+                style={styles.btnHabilitar}
+              >
+                {habilitandoId === modalHabilitarCliente.id_cliente ? 'Habilitando...' : 'Habilitar'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   )
