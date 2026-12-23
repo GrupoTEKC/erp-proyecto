@@ -343,9 +343,17 @@ function Pedidos() {
     resetEstadosYaPagado()
   }
 
-  // ================= HABILITAR 1 PEDIDO (BloqCli#01_) =================
+
+  // ================= HABILITAR 1 PEDIDO (AdminHab!1 / BloqCli#01_) =================
   const handleHabilitarCliente = async (e, c) => {
     e.stopPropagation()
+
+    const usuario = window.prompt('Ingrese el usuario para habilitar pedidos:')
+    if (usuario === null) return
+    if (usuario.trim() !== 'AdminHab!1') {
+      alert('❌ Usuario incorrecto.')
+      return
+    }
 
     const password = window.prompt('Ingrese la contraseña para habilitar pedidos:')
     if (!password) return
@@ -358,7 +366,7 @@ function Pedidos() {
       const res = await fetch(`${API}/clientes/${c.id_cliente}/habilitar-pedido`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password })
+        body: JSON.stringify({ usuario: usuario.trim(), password })
       })
 
       const data = await res.json()
@@ -375,7 +383,8 @@ function Pedidos() {
       setHabilitandoId(null)
     }
   }
-
+  
+  
   const validarDatosYaPagado = () => {
     if (!yaPagado) return true
 
