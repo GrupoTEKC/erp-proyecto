@@ -20,8 +20,6 @@ const db = mysql.createPool({
   database: process.env.DB_NAME
 })
 
-
-
 // ==========================================================
 // 🚦 SEMÁFORO DE CRÉDITO Y HABILITACIÓN DE PEDIDOS (NUEVOS)
 // ==========================================================
@@ -33,7 +31,7 @@ const CREDITO_PASSWORD_HAB = process.env.BLOQ_CLI_PASS || 'BloqCli#01_'
 const CREDITO_MSG_BLOQUEO =
   'Favor de comunicarse con el programador para habilitar la creación de pedidos de dicho cliente.'
 
-// 1. Listado de clientes con deuda, folios de entregas/rezagados y color
+// 1. Listado de clientes con deuda (solo pedidos entregados con folio + rezagados), folios y color
 app.get('/clientes/credito-pedidos', async (req, res) => {
   try {
     const q = (req.query.q || '').trim()
@@ -93,9 +91,18 @@ app.get('/clientes/credito-pedidos', async (req, res) => {
             CONCAT('PED-', p.id_pedido) AS origen_folio,
             p.id_cliente,
             p.saldo,
-            COALESCE(e.folio, CONCAT('PED-', p.id_pedido)) AS folio_visible
+            ent.folio_entrega AS folio_visible
           FROM pedidos p
-          LEFT JOIN entregas e ON e.id_pedido = p.id_pedido
+          INNER JOIN (
+            SELECT
+              id_pedido,
+              MIN(folio) AS folio_entrega
+            FROM entregas
+            WHERE estado = 'entregado'
+              AND folio IS NOT NULL
+              AND TRIM(folio) <> ''
+            GROUP BY id_pedido
+          ) AS ent ON ent.id_pedido = p.id_pedido
           WHERE p.saldo > 0
             AND p.pedido_ya_pagado = 0
             AND p.estado NOT IN ('cancelado', 'pagado')
@@ -110,6 +117,8 @@ app.get('/clientes/credito-pedidos', async (req, res) => {
           FROM pedidos_rezagados pr
           WHERE pr.saldo > 0
             AND pr.estado <> 'pagado'
+            AND pr.folio IS NOT NULL
+            AND TRIM(pr.folio) <> ''
         ) AS notas
         GROUP BY notas.id_cliente
       ) AS deuda ON deuda.id_cliente = c.id_cliente
@@ -147,6 +156,7 @@ app.get('/clientes/credito-pedidos', async (req, res) => {
     res.status(500).json({ error: err.message })
   }
 })
+
 
 // 2. Habilitar cliente para 1 solo pedido (requiere BloqCli#01_)
 app.post('/clientes/:id_cliente/habilitar-pedido', async (req, res) => {
@@ -1034,6 +1044,7 @@ app.post('/egresos', async (req, res) => {
   }
 })
 
+
 // =============================
 // PEDIDO COMPLETO (PRO - BLINDADO)
 // =============================
@@ -1101,6 +1112,13 @@ app.post('/pedidos-completo', async (req, res) => {
             CONCAT('PED-', ped.id_pedido) AS origen_folio,
             ped.saldo
           FROM pedidos ped
+          INNER JOIN (
+            SELECT DISTINCT id_pedido
+            FROM entregas
+            WHERE estado = 'entregado'
+              AND folio IS NOT NULL
+              AND TRIM(folio) <> ''
+          ) AS ent ON ent.id_pedido = ped.id_pedido
           WHERE ped.id_cliente = ?
             AND ped.saldo > 0
             AND ped.pedido_ya_pagado = 0
@@ -1115,6 +1133,8 @@ app.post('/pedidos-completo', async (req, res) => {
           WHERE rez.id_cliente = ?
             AND rez.saldo > 0
             AND rez.estado <> 'pagado'
+            AND rez.folio IS NOT NULL
+            AND TRIM(rez.folio) <> ''
         ) AS notas
       `, [idClienteNum, idClienteNum])
 
