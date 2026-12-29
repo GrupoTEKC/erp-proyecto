@@ -791,19 +791,19 @@ function CuentasPorPagar() {
           </div>
 
           <button style={{ ...styles.botonAccion, width: '100%', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }} onClick={() => setModalNuevo(true)}>
-            ➕ Registrar credito/prestamo
+            ➕ Registrar Credito / Prestamo
           </button>
 
           <div style={{ marginBottom: '20px' }}>
             <label style={{ fontSize: '12px', fontWeight: '800', color: '#071849', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>
-              Clasificación de pasivo
+              Clasificación
             </label>
             <select
               style={{ ...styles.selectFiltro, width: '100%' }}
               value={filtroTipoPasivo}
               onChange={(e) => setFiltroTipoPasivo(e.target.value)}
             >
-              <option value="TODOS">TODOS (Circulantes y Fijos)</option>
+              <option value="TODOS">TODOS (CIRCULANTES Y FIJOS)</option>
               <option value="CIRCULANTES">PASIVOS CIRCULANTES</option>
               <option value="FIJOS">PASIVOS FIJOS</option>
             </select>
@@ -820,9 +820,9 @@ function CuentasPorPagar() {
               value={filtroMenuIzquierdo}
               onChange={(e) => setFiltroMenuIzquierdo(e.target.value)}
             >
-              <option value="TODOS">TODOS</option>
+              <option value="TODOS"> MOSTRAR TODOS</option>
               <option value="LIQUIDADOS">LIQUIDADOS</option>
-              <option value="ADEUDADOS_PENDIENTES">ADEUDADOS / PENDIENTES</option>
+              <option value="ADEUDADOS_PENDIENTES">PENDIENTES</option>
               <option value="PROVEEDORES">PROVEEDORES</option>
               <option value="DIVERSOS">DIVERSOS</option>
               <option value="FINANCIEROS">FINANCIEROS</option>
