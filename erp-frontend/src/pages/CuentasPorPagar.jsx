@@ -638,6 +638,11 @@ function CuentasPorPagar() {
 
   const idsPrestamosVisibles = prestamosFiltrados.map((p) => p.id_prestamo)
 
+  // Excluir PROVEEDORES únicamente en el calendario
+  const idsPrestamosCalendario = prestamos
+    .filter((p) => p.tipo_deuda !== 'PROVEEDORES')
+    .map((p) => p.id_prestamo)
+
   const nombresMeses = [
     "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
     "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
@@ -885,7 +890,13 @@ function CuentasPorPagar() {
                 const d = String(fechaObj.getDate()).padStart(2, '0')
                 const isoFecha = `${y}-${m}-${d}`
                 const esHoy = isoFecha === hoyISO
-                const eventosDelDia = eventos.filter(ev => ev.fecha_programada === isoFecha && prestamosSeleccionados.includes(ev.id_prestamo) && idsPrestamosVisibles.includes(ev.id_prestamo))
+                const eventosDelDia = eventos.filter(
+                  ev =>
+                    ev.fecha_programada === isoFecha &&
+                    idsPrestamosCalendario.includes(ev.id_prestamo) &&
+                    prestamosSeleccionados.includes(ev.id_prestamo) &&
+                    idsPrestamosVisibles.includes(ev.id_prestamo)
+                )
 
                 return (
                   <div key={idx} style={{ minHeight: '120px', padding: '8px', borderRight: '1px solid #ccc', borderTop: '1px solid #ccc', backgroundColor: esHoy ? '#FFF5F5' : '#FFFFFF', boxSizing: 'border-box' }}>
@@ -951,7 +962,6 @@ function CuentasPorPagar() {
                   <tbody>
                     {desgloseVisible.map((prestamo, pIdx) => {
                       const lineas = prestamo.lineas && prestamo.lineas.length > 0 ? prestamo.lineas : [{}]
-                      // Azul marino muy claro (en lugar de azul cielo)
                       const fondoNota = pIdx % 2 === 0 ? '#E2E8F0' : '#FFFFFF'
                       const esUltimaNota = pIdx === desgloseVisible.length - 1
 
