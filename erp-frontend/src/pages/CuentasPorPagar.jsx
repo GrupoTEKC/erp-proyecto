@@ -262,6 +262,9 @@ function CuentasPorPagar() {
   // Filtro de Pasivos (TODOS, CIRCULANTES, FIJOS)
   const [filtroTipoPasivo, setFiltroTipoPasivo] = useState("TODOS")
 
+  // Filtro exclusivo del menú lateral izquierdo (Deudas activas)
+  const [filtroMenuIzquierdo, setFiltroMenuIzquierdo] = useState("TODOS")
+
   // Modales
   const [modalNuevo, setModalNuevo] = useState(false)
   const [modalAbono, setModalAbono] = useState(null)
@@ -636,6 +639,23 @@ function CuentasPorPagar() {
     return true
   })
 
+  const esPrestamoLiquidado = (p) => {
+    const totalPagado = Number(p.monto_pagado || 0)
+    const totalMonto = Number(p.monto_original || 1)
+    const pct = Math.min(100, Math.round((totalPagado / totalMonto) * 100))
+    return p.estatus === 'LIQUIDADO' || Number(p.saldo_pendiente) === 0 || pct >= 100
+  }
+
+  // Filtro exclusivo de las tarjetas en el menú lateral izquierdo
+  const prestamosMenuIzquierdo = prestamosFiltrados.filter((p) => {
+    if (filtroMenuIzquierdo === "LIQUIDADOS") return esPrestamoLiquidado(p)
+    if (filtroMenuIzquierdo === "ADEUDADOS_PENDIENTES") return !esPrestamoLiquidado(p)
+    if (filtroMenuIzquierdo === "PROVEEDORES") return p.tipo_deuda === "PROVEEDORES"
+    if (filtroMenuIzquierdo === "DIVERSOS") return p.tipo_deuda === "DIVERSOS"
+    if (filtroMenuIzquierdo === "FINANCIEROS") return p.tipo_deuda === "FINANCIEROS"
+    return true
+  })
+
   const idsPrestamosVisibles = prestamosFiltrados.map((p) => p.id_prestamo)
 
   // Excluir PROVEEDORES únicamente en el calendario
@@ -791,17 +811,35 @@ function CuentasPorPagar() {
 
           <h3 style={styles.subTitle}>Deudas activas</h3>
 
+          <div style={{ marginBottom: '14px' }}>
+            <label style={{ fontSize: '11px', fontWeight: '800', color: '#071849', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>
+              Filtrar deudas activas
+            </label>
+            <select
+              style={{ ...styles.selectFiltro, width: '100%' }}
+              value={filtroMenuIzquierdo}
+              onChange={(e) => setFiltroMenuIzquierdo(e.target.value)}
+            >
+              <option value="TODOS">TODOS</option>
+              <option value="LIQUIDADOS">LIQUIDADOS</option>
+              <option value="ADEUDADOS_PENDIENTES">ADEUDADOS / PENDIENTES</option>
+              <option value="PROVEEDORES">PROVEEDORES</option>
+              <option value="DIVERSOS">DIVERSOS</option>
+              <option value="FINANCIEROS">FINANCIEROS</option>
+            </select>
+          </div>
+
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {prestamosFiltrados.length === 0 ? (
+            {prestamosMenuIzquierdo.length === 0 ? (
               <p style={{ fontSize: '13px', color: '#475569', margin: 0 }}>No hay deudas en esta clasificación.</p>
             ) : (
-              prestamosFiltrados.map((p) => {
+              prestamosMenuIzquierdo.map((p) => {
                 const totalPagado = Number(p.monto_pagado || 0)
                 const totalMonto = Number(p.monto_original || 1)
                 const pct = Math.min(100, Math.round((totalPagado / totalMonto) * 100))
                 const colorHex = p.color_identificador || vino
                 const esCirculante = p.clasificacion_pasivo === 'CIRCULANTE' || (Number(p.plazos_restantes ?? p.plazos_meses) <= 12)
-                const estaLiquidado = p.estatus === 'LIQUIDADO' || Number(p.saldo_pendiente) === 0 || pct >= 100
+                const estaLiquidado = esPrestamoLiquidado(p)
                 const fondoTarjeta = estaLiquidado ? '#ECFDF5' : '#FFFFFF'
 
                 return (
