@@ -984,17 +984,18 @@ function CuentasPorPagar() {
                 <table style={styles.table}>
                   <thead>
                     <tr>
-                      <th style={styles.th}>Fecha Recepción</th>
+                      <th style={styles.th}>Proveedor</th>
+                      <th style={styles.th}>Fecha de recepción</th>
                       <th style={styles.th}>Cantidad</th>
                       <th style={styles.th}>No. Nota</th>
                       <th style={styles.th}>Producto</th>
-                      <th style={styles.th}>Costo Unidad</th>
-                      <th style={styles.th}>Costo por Unidad</th>
+                      <th style={styles.th}>Costo de unidad</th>
+                      <th style={styles.th}>Costo por unidad</th>
                       <th style={styles.th}>Subtotal</th>
-                      <th style={styles.th}>Total Préstamo</th>
+                      <th style={styles.th}>Total préstamo</th>
                       <th style={styles.th}>Abonos</th>
-                      <th style={styles.th}>Origen Pago</th>
-                      <th style={styles.th}>Fecha Abono</th>
+                      <th style={styles.th}>Origen pago</th>
+                      <th style={styles.th}>Fecha abono</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1017,6 +1018,7 @@ function CuentasPorPagar() {
                                 : '1px solid #ccc'
                             }}
                           >
+                            <td style={{ ...styles.td, fontWeight: '700', color: '#071849' }}>{prestamo.prestamista || "—"}</td>
                             <td style={styles.td}>{formatearFecha(prestamo.fecha_recepcion)}</td>
                             <td style={styles.td}>{linea.cantidad_con_unidad || "—"}</td>
                             <td style={{ ...styles.td, fontWeight: '700' }}>{prestamo.numero_nota || "—"}</td>
