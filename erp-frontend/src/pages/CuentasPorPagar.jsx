@@ -740,6 +740,25 @@ function CuentasPorPagar() {
     (item) => prestamosSeleccionados.includes(item.id_prestamo) && idsPrestamosVisibles.includes(item.id_prestamo)
   )
 
+  const abrirModalAbonoProveedor = (prestamo) => {
+    const saldoRestante = Number(prestamo.saldo_pendiente ?? prestamo.total_prestamo ?? 0)
+    setModalAbono({
+      id_prestamo: prestamo.id_prestamo,
+      prestamista: prestamo.prestamista,
+      numero_nota: prestamo.numero_nota,
+      numero_periodo: (prestamo.lineas?.length || 0) + 1,
+      monto_cuota_sugerida: saldoRestante > 0 ? saldoRestante : ""
+    })
+    setFormAbono({
+      monto_abonado: saldoRestante > 0 ? String(saldoRestante) : "",
+      origen_pago: "EFECTIVO",
+      cuenta_bancaria_salida: "",
+      responsable_pago: "",
+      num_comprobante: "",
+      fecha_abono: new Date().toISOString().split('T')[0]
+    })
+  }
+
   return (
     <div style={styles.page}>
 
@@ -1001,8 +1020,19 @@ function CuentasPorPagar() {
                   <tbody>
                     {desgloseVisible.map((prestamo, pIdx) => {
                       const lineas = prestamo.lineas && prestamo.lineas.length > 0 ? prestamo.lineas : [{}]
-                      const fondoNota = pIdx % 2 === 0 ? '#E2E8F0' : '#FFFFFF'
                       const esUltimaNota = pIdx === desgloseVisible.length - 1
+                      const estaLiquidado =
+                        prestamo.estatus === 'LIQUIDADO' ||
+                        Number(prestamo.saldo_pendiente) <= 0
+                      const fondoNota = estaLiquidado
+                        ? '#ECFDF5'
+                        : (pIdx % 2 === 0 ? '#E2E8F0' : '#FFFFFF')
+                      const indiceUltimoAbono = lineas.reduce((lastIdx, l, idx) => (
+                        l.monto_abonado !== null && l.monto_abonado !== undefined && l.monto_abonado !== ""
+                          ? idx
+                          : lastIdx
+                      ), -1)
+                      const filaParaBotonAbono = indiceUltimoAbono >= 0 ? indiceUltimoAbono : lineas.length - 1
 
                       return lineas.map((linea, lIdx) => {
                         const esPrimeraLinea = lIdx === 0
@@ -1030,7 +1060,33 @@ function CuentasPorPagar() {
                               {esPrimeraLinea ? formatearMoneda(prestamo.total_prestamo) : ""}
                             </td>
                             <td style={{ ...styles.td, fontWeight: linea.monto_abonado ? '700' : '400' }}>
-                              {formatearMoneda(linea.monto_abonado)}
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                <span>{formatearMoneda(linea.monto_abonado)}</span>
+                                {lIdx === filaParaBotonAbono && !estaLiquidado && (
+                                  <button
+                                    type="button"
+                                    onClick={() => abrirModalAbonoProveedor(prestamo)}
+                                    style={{
+                                      padding: '3px 8px',
+                                      fontSize: '11px',
+                                      fontWeight: '700',
+                                      backgroundColor: vino,
+                                      color: '#FFFFFF',
+                                      border: `1px solid ${vino}`,
+                                      borderRadius: '4px',
+                                      cursor: 'pointer',
+                                      whiteSpace: 'nowrap'
+                                    }}
+                                  >
+                                    + Agregar abono
+                                  </button>
+                                )}
+                                {lIdx === filaParaBotonAbono && estaLiquidado && (
+                                  <span style={{ fontSize: '11px', fontWeight: '700', color: '#15803D' }}>
+                                    ✓ Liquidado
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td style={styles.td}>{linea.origen_pago || "—"}</td>
                             <td style={styles.td}>{formatearFecha(linea.fecha_abono)}</td>
